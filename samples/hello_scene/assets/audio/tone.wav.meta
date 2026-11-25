@@ -1,0 +1,10 @@
+{
+  "schema": "axiom.asset",
+  "version": 1,
+  "id": "0xc100000000000003",
+  "type": "audio",
+  "sourcePath": "assets/audio/tone.wav",
+  "importer": "audio.wav",
+  "settings": {},
+  "sourceHash": "82f127641e6bc75d"
+}

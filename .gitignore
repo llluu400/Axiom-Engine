@@ -1,0 +1,25 @@
+# 构建产物
+out/
+build/
+dist/
+
+# 运行产物
+Logs/
+Library/
+*.log
+
+# IDE
+.vs/
+.vscode/
+*.user
+*.suo
+*.sln
+*.vcxproj*
+
+# vcpkg 本地缓存
+.vcpkg-cache/
+vcpkg_installed/
+
+# 系统文件
+Thumbs.db
+.DS_Store

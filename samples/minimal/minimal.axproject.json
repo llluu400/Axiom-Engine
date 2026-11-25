@@ -1,0 +1,5 @@
+{
+  "version": 1,
+  "name": "Axiom Minimal",
+  "defaultScene": "scenes/main.axscene.json"
+}

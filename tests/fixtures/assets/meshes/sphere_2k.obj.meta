@@ -1,0 +1,12 @@
+{
+  "schema": "axiom.asset",
+  "version": 1,
+  "id": "0xd100000000000001",
+  "type": "mesh",
+  "sourcePath": "assets/meshes/sphere_2k.obj",
+  "importer": "mesh.assimp",
+  "settings": {
+    "scale": 1.0
+  },
+  "sourceHash": "b2db881bebc03a13"
+}

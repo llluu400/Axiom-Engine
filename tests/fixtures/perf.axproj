@@ -1,0 +1,5 @@
+{
+  "version": 1,
+  "name": "Axiom Perf Fixture",
+  "defaultScene": "scenes/perf_500.axscene.json"
+}

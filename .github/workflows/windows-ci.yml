@@ -1,0 +1,61 @@
+name: Windows CI
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      VCPKG_BINARY_SOURCES: 'clear;filesystem,${{ github.workspace }}\.vcpkg-cache,readwrite'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure MSVC environment
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Resolve vcpkg
+        shell: pwsh
+        run: |
+          if (-not $env:VCPKG_INSTALLATION_ROOT) { throw "vcpkg not found on runner" }
+          "VCPKG_ROOT=$env:VCPKG_INSTALLATION_ROOT" |
+            Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          & "$env:VCPKG_INSTALLATION_ROOT\vcpkg.exe" version
+
+      - name: Cache vcpkg binary cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}\.vcpkg-cache
+          key: vcpkg-${{ runner.os }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json') }}
+          restore-keys: |
+            vcpkg-${{ runner.os }}-
+
+      - name: Configure
+        shell: pwsh
+        run: cmake --preset windows-x64-ci
+
+      - name: Build
+        shell: pwsh
+        run: cmake --build --preset windows-x64-ci
+
+      - name: Test
+        shell: pwsh
+        run: ctest --preset windows-x64-ci --output-on-failure
+
+      - name: Upload logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-ci-logs
+          path: |
+            out/build/windows-x64-ci/CMakeFiles/CMakeOutput.log
+            out/build/windows-x64-ci/CMakeFiles/CMakeError.log
+            out/build/windows-x64-ci/bin/Logs
+          if-no-files-found: ignore

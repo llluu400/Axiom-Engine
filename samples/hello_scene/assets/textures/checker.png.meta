@@ -1,0 +1,13 @@
+{
+  "schema": "axiom.asset",
+  "version": 1,
+  "id": "0xc100000000000001",
+  "type": "texture",
+  "sourcePath": "assets/textures/checker.png",
+  "importer": "texture.stb",
+  "settings": {
+    "sRGB": true,
+    "mips": false
+  },
+  "sourceHash": "e3d731ff91c55ecd"
+}
