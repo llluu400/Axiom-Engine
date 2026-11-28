@@ -3,6 +3,7 @@
 #include "ax/core/Types.h"
 #include "ax/math/Math.h"
 #include "ax/render/Handles.h"
+#include "ax/render/ShaderBlob.h"
 
 #include <array>
 #include <cstddef>
@@ -122,13 +123,15 @@ struct RasterizerDesc {
     bool     scissorEnable = false;
 };
 
-// Shader 描述：后端从预编译字节码或 HLSL 源码（带 include 目录）加载。
-// MVP 用 HLSL 源码 + D3DCompile，运行时首次编译并缓存字节码到磁盘。
+// Shader 描述：后端优先使用预编译字节码；仅在开启运行时编译时回退到 HLSL 源码。
+// 发布构建（AX_ENABLE_RUNTIME_SHADER_COMPILE=OFF）只允许字节码路径，
+// 因此不依赖 d3dcompiler_47.dll。
 struct ShaderDesc {
-    std::string source;           // HLSL 源码字符串（MVP）
-    std::string entryPoint;       // "main"
-    std::string targetProfile;   // "vs_5_0" / "ps_5_0"
-    std::string debugName;
+    std::string      source;         // HLSL 源码（仅开发期运行时编译使用）
+    std::string      entryPoint;     // "VS_main" / "PS_main"
+    std::string      targetProfile;  // "vs_5_0" / "ps_5_0"
+    std::string      debugName;
+    ShaderBlobView   bytecode;       // 构建期预编译的 DXBC
 };
 
 struct PipelineDesc {

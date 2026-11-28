@@ -3,6 +3,7 @@
 #include "ax/core/Log.h"
 #include "ax/core/Path.h"
 #include "ax/editor_core/Project.h"
+#include "ax/platform/FatalError.h"
 #include "ax/platform/Platform.h"
 
 #include <cstdio>
@@ -92,10 +93,20 @@ int main(int argc, char** argv) {
 
     AX_LOG_INFO("editor", "Axiom editor starting (M4)");
 
+    // A4：初始化失败时给出用户可见提示（--frames 冒烟不弹窗，避免 CI 阻塞）。
+    const bool automation = options.maxFrames > 0;
+
     int exitCode = 0;
     {
         ax::editor::EditorApp app(std::move(options));
         exitCode = app.Run();
+    }
+
+    if (exitCode != 0 && !automation && std::getenv("AX_NO_ERROR_DIALOG") == nullptr) {
+        ax::ShowFatalError("Axiom Editor",
+            fmt::format("编辑器启动失败（退出码 {}）。\n\n日志目录：\n{}\n\n"
+                        "常见原因：显卡驱动不支持 D3D11、配置目录不可写。",
+                        exitCode, ax::editor::paths::LogsDirectory()));
     }
 
     ax::Log::Flush();

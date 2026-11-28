@@ -102,6 +102,10 @@
 | AC-39 | M10 | M | 安装/卸载无残留 | 运行 `-Installer` 生成的 setup → 卸载 | 安装目录被删除；`%LOCALAPPDATA%\Axiom` 按设计保留，删除后完全清理 |
 | AC-40 | M10 | A | tag CI Release | 推送 `v*` 标签（或手动触发 release workflow） | Release 构建、ctest、打包、SHA256、上传 GitHub Release 全绿 |
 | AC-41 | M10 | A | portable 数据目录 | 分别默认与 `--portable` 启动 editor/player/server | 默认写 `%LOCALAPPDATA%\Axiom`；`--portable` 写 exe 旁 `AxiomData` |
+| AC-42 | M10 | A | 预编译着色器 | Release 构建后 `dumpbin /dependents axiom_editor.exe` | 无 `d3dcompiler_47.dll`；Release 不调用 `D3DCompile` |
+| AC-43 | M10 | A | 包内完整性校验 | 解压后运行 `verify.ps1`；再修改任一文件重跑 | 首次 PASS；修改后 MISMATCH/MISSING 且退出码 1 |
+| AC-44 | M10 | M | 一键启动与失败可见 | 双击 `run-editor.bat`；再在禁用显卡驱动/基础会话下启动 | 正常出窗口；失败时命令行窗口保留并弹错误对话框（含退出码与日志路径） |
+| AC-45 | M10 | A/M | 开发期运行时编译 | Debug 构建启动 Editor，修改 HLSL 后重新构建运行 | `AX_ENABLE_RUNTIME_SHADER_COMPILE=ON` 走 D3DCompile 路径且渲染正常 |
 
 ## 3. 自动化测试清单
 
@@ -251,3 +255,12 @@ Windows 真机待执行（M9/M10 门禁）：
 - AC-36/37/38：干净 Windows 虚拟机解压 portable zip，双击编辑器并打开 hello_scene；
 - AC-39/41：Inno Setup 安装/卸载与 `--portable` 数据目录；
 - AC-40：推送 `v*` 标签验证 Release workflow 与 GitHub Release 产物。
+
+### 11.1 M10「下载即用」增强（A1–A4，2026-11-28）
+
+| 项 | 实现 | 验证状态 |
+|---|---|---|
+| A1 着色器构建期预编译 | `cmake/EmbedShaders.cmake` 调 `fxc` 生成内嵌 DXBC；Release 不链接 `d3dcompiler` | Linux 侧脚本与生成物语法已校验；Windows 待验（AC-42/45） |
+| A2 包内清单与校验 | `package.ps1` 生成 `manifest.json`；包内 `verify.ps1` | 待 Windows 真机（AC-43） |
+| A3 一键运行脚本 | `run-editor.bat` / `run-player.bat`，失败保留窗口 | 待 Windows 真机（AC-44） |
+| A4 启动失败可读提示 | `ax::ShowFatalError`（MessageBox），`--frames`/`AX_NO_ERROR_DIALOG` 抑制 | 待 Windows 真机（AC-44） |

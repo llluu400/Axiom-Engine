@@ -66,6 +66,19 @@ else()
     set(_ax_jolt_fetch_default ON)
 endif()
 option(AX_JOLT_FETCHCONTENT "Fetch Jolt via FetchContent instead of vcpkg" ${_ax_jolt_fetch_default})
+
+# A1：是否允许运行时用 D3DCompile 编译 HLSL。
+# 默认 Debug 开启（便于定位着色器编译错误），Release 关闭（发布包只带预编译 DXBC，
+# 不依赖 d3dcompiler_47.dll）。关闭后 ax_render_d3d11 不链接 d3dcompiler。
+if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+    set(_ax_runtime_shader_default ON)
+else()
+    set(_ax_runtime_shader_default OFF)
+endif()
+option(AX_ENABLE_RUNTIME_SHADER_COMPILE
+       "Allow runtime HLSL compilation via D3DCompile (requires d3dcompiler_47.dll)"
+       ${_ax_runtime_shader_default})
+
 option(AX_BUILD_TESTS "Build unit/integration tests" ON)
 option(AX_WARNINGS_AS_ERRORS "Treat warnings as errors for Axiom targets" ON)
 
@@ -152,6 +165,6 @@ endif()
 message(STATUS "Axiom: platform=${AX_ENABLE_PLATFORM} render=${AX_ENABLE_RENDER} "
                "assets=${AX_ENABLE_ASSETS} editor=${AX_ENABLE_EDITOR} "
                "physics=${AX_ENABLE_PHYSICS} audio=${AX_ENABLE_AUDIO} logic=${AX_ENABLE_LOGIC} "
-               "net=${AX_ENABLE_NET} "
+               "net=${AX_ENABLE_NET} runtime_shader_compile=${AX_ENABLE_RUNTIME_SHADER_COMPILE} "
                "tests=${AX_BUILD_TESTS} "
                "warnings_as_errors=${AX_WARNINGS_AS_ERRORS} build=${CMAKE_BUILD_TYPE}")

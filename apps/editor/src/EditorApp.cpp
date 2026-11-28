@@ -239,10 +239,14 @@ bool EditorApp::Initialize() {
     device_ = std::move(deviceResult.value());
 
     const ax::editor::PipelineSources pipelineSources{
-        ax::render_d3d11::shaders::kBlinnPhongVS,
-        ax::render_d3d11::shaders::kBlinnPhongPS,
-        ax::render_d3d11::shaders::kOutlineVS,
-        ax::render_d3d11::shaders::kOutlinePS,
+        {ax::render_d3d11::shaders::BlinnPhongVSSource(), "VS_main",
+         ax::render_d3d11::shaders::BlinnPhongVS()},
+        {ax::render_d3d11::shaders::BlinnPhongPSSource(), "PS_main",
+         ax::render_d3d11::shaders::BlinnPhongPS()},
+        {ax::render_d3d11::shaders::OutlineVSSource(), "VS_main",
+         ax::render_d3d11::shaders::OutlineVS()},
+        {ax::render_d3d11::shaders::OutlinePSSource(), "PS_main",
+         ax::render_d3d11::shaders::OutlinePS()},
     };
     if (!resources_.Initialize(*device_, pipelineSources)) return false;
 

@@ -14,6 +14,7 @@
 #include <cmath>
 #include <iterator>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace ax::editor {
@@ -72,19 +73,32 @@ ax::render::TextureHandle UploadTexture(ax::render::IRenderDevice& device,
 // GpuResourceCache
 // ===========================================================================
 
+namespace {
+
+void ApplyStage(const ShaderStageSource& stage, ax::render::ShaderDesc& out,
+                std::string_view defaultEntry, std::string_view defaultProfile,
+                std::string debugName) {
+    out.source        = std::string(stage.hlslSource);
+    out.entryPoint    = stage.entryPoint.empty() ? std::string(defaultEntry)
+                                                 : std::string(stage.entryPoint);
+    out.targetProfile = std::string(defaultProfile);
+    out.bytecode      = stage.bytecode;
+    out.debugName     = std::move(debugName);
+}
+
+bool StagePresent(const ShaderStageSource& stage) {
+    return stage.bytecode.Valid() || !stage.hlslSource.empty();
+}
+
+} // namespace
+
 bool GpuResourceCache::Initialize(ax::render::IRenderDevice& device,
                                   const PipelineSources& sources) {
     renderDevice = &device;
     ax::render::PipelineDesc desc;
     desc.debugName = "BlinnPhong";
-    desc.vertexShader.source        = std::string(sources.blinnPhongVS);
-    desc.vertexShader.entryPoint    = "VS_main";
-    desc.vertexShader.targetProfile = "vs_5_0";
-    desc.vertexShader.debugName     = "BlinnPhong_VS";
-    desc.pixelShader.source         = std::string(sources.blinnPhongPS);
-    desc.pixelShader.entryPoint     = "PS_main";
-    desc.pixelShader.targetProfile  = "ps_5_0";
-    desc.pixelShader.debugName      = "BlinnPhong_PS";
+    ApplyStage(sources.blinnPhongVS, desc.vertexShader, "VS_main", "vs_5_0", "BlinnPhong_VS");
+    ApplyStage(sources.blinnPhongPS, desc.pixelShader,  "PS_main", "ps_5_0", "BlinnPhong_PS");
     desc.topology = ax::render::PrimitiveTopology::TriangleList;
 
     auto pipelineResult = device.CreatePipeline(desc);
@@ -95,18 +109,12 @@ bool GpuResourceCache::Initialize(ax::render::IRenderDevice& device,
     pipeline = pipelineResult.value();
 
     // 选中描边管线：扩张法只画背面，深度写关闭，主渲染不受影响。
-    // Player 不传描边着色器（outlineVS/PS 为空），直接跳过。
-    if (!sources.outlineVS.empty() && !sources.outlinePS.empty()) {
+    // Player 不传描边着色器（outlineVS/PS 均空），直接跳过。
+    if (StagePresent(sources.outlineVS) && StagePresent(sources.outlinePS)) {
         ax::render::PipelineDesc outlineDesc;
-        outlineDesc.debugName                = "SelectionOutline";
-        outlineDesc.vertexShader.source      = std::string(sources.outlineVS);
-        outlineDesc.vertexShader.entryPoint  = "VS_main";
-        outlineDesc.vertexShader.targetProfile = "vs_5_0";
-        outlineDesc.vertexShader.debugName   = "Outline_VS";
-        outlineDesc.pixelShader.source       = std::string(sources.outlinePS);
-        outlineDesc.pixelShader.entryPoint   = "PS_main";
-        outlineDesc.pixelShader.targetProfile = "ps_5_0";
-        outlineDesc.pixelShader.debugName    = "Outline_PS";
+        outlineDesc.debugName = "SelectionOutline";
+        ApplyStage(sources.outlineVS, outlineDesc.vertexShader, "VS_main", "vs_5_0", "Outline_VS");
+        ApplyStage(sources.outlinePS, outlineDesc.pixelShader,  "PS_main", "ps_5_0", "Outline_PS");
         outlineDesc.topology                 = ax::render::PrimitiveTopology::TriangleList;
         outlineDesc.rasterizer.cullMode      = ax::render::CullMode::Front;
         outlineDesc.depthStencil.depthWriteEnable = false;

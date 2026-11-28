@@ -7,7 +7,6 @@
 #include "ax/render_d3d11/D3D11Utils.h"
 
 #include <d3d11.h>
-#include <d3dcompiler.h>
 #include <dxgi.h>
 #include <dxgidebug.h>
 #include <windows.h>
@@ -88,6 +87,36 @@ D3D11_COMPARISON_FUNC ToD3DCompare(ax::render::DepthCompare c) {
     case ax::render::DepthCompare::Always:       return D3D11_COMPARISON_ALWAYS;
     }
     return D3D11_COMPARISON_LESS;
+}
+
+// A1：着色器解法。
+// 开发构建（AX_ENABLE_RUNTIME_SHADER_COMPILE=1）优先用源码现场编译，
+// 便于定位 HLSL 错误；发布构建只用预编译 DXBC，不触碰 d3dcompiler。
+ax::Result<ShaderBytecode> ResolveShaderBytecode(
+    const ax::render::ShaderDesc& shader,
+    bool                          debugBuild,
+    std::string_view              cacheDir) {
+    if (RuntimeCompilationEnabled() && !shader.source.empty()) {
+        const std::string_view profile = shader.targetProfile.empty()
+            ? (shader.entryPoint == "PS_main" ? "ps_5_0" : "vs_5_0")
+            : std::string_view(shader.targetProfile);
+        return CompileShader(shader.source, shader.entryPoint, profile,
+                             debugBuild, cacheDir);
+    }
+    if (shader.bytecode.Valid()) {
+        ShaderBytecode bc;
+        bc.data.assign(shader.bytecode.data,
+                       shader.bytecode.data + shader.bytecode.size);
+        return bc;
+    }
+    if (!shader.source.empty()) {
+        return ax::MakeError(ax::ErrorCode::Unsupported,
+            "运行时着色器编译已关闭：请使用预编译字节码，"
+            "或以 -DAX_ENABLE_RUNTIME_SHADER_COMPILE=ON 重新构建",
+            shader.debugName);
+    }
+    return ax::MakeError(ax::ErrorCode::InvalidArgument,
+                         "shader 既没有字节码也没有 HLSL 源码", shader.debugName);
 }
 
 } // namespace
@@ -607,12 +636,8 @@ ax::Result<ax::render::PipelineHandle> D3D11RenderDevice::CreatePipeline(
     // -----------------------------------------------------------
     // 1. 编译 vertex shader
     // -----------------------------------------------------------
-    auto vsBytecode = CompileShader(
-        desc.vertexShader.source,
-        desc.vertexShader.entryPoint,
-        desc.vertexShader.targetProfile.empty() ? "vs_5_0" : desc.vertexShader.targetProfile,
-        debugLayerEnabled_,
-        shaderCacheDir_);
+    auto vsBytecode = ResolveShaderBytecode(
+        desc.vertexShader, debugLayerEnabled_, shaderCacheDir_);
 
     if (!vsBytecode) {
         return ax::MakeError(ax::ErrorCode::GpuError,
@@ -633,13 +658,9 @@ ax::Result<ax::render::PipelineHandle> D3D11RenderDevice::CreatePipeline(
     // -----------------------------------------------------------
     // 2. 编译 pixel shader
     // -----------------------------------------------------------
-    if (!desc.pixelShader.source.empty()) {
-        auto psBytecode = CompileShader(
-            desc.pixelShader.source,
-            desc.pixelShader.entryPoint,
-            desc.pixelShader.targetProfile.empty() ? "ps_5_0" : desc.pixelShader.targetProfile,
-            debugLayerEnabled_,
-            shaderCacheDir_);
+    if (!desc.pixelShader.source.empty() || desc.pixelShader.bytecode.Valid()) {
+        auto psBytecode = ResolveShaderBytecode(
+            desc.pixelShader, debugLayerEnabled_, shaderCacheDir_);
 
         if (!psBytecode) {
             return ax::MakeError(ax::ErrorCode::GpuError,

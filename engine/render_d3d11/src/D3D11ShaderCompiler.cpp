@@ -2,8 +2,10 @@
 #include "ax/core/Path.h"
 #include "ax/render_d3d11/D3D11ShaderCompiler.h"
 
+#if defined(AX_ENABLE_RUNTIME_SHADER_COMPILE) && AX_ENABLE_RUNTIME_SHADER_COMPILE
 #include <d3dcompiler.h>
 #include <windows.h>
+#endif
 
 #include <cstdint>
 #include <filesystem>
@@ -14,6 +16,16 @@
 namespace fs = std::filesystem;
 
 namespace ax::render_d3d11 {
+
+bool RuntimeCompilationEnabled() {
+#if defined(AX_ENABLE_RUNTIME_SHADER_COMPILE) && AX_ENABLE_RUNTIME_SHADER_COMPILE
+    return true;
+#else
+    return false;
+#endif
+}
+
+#if defined(AX_ENABLE_RUNTIME_SHADER_COMPILE) && AX_ENABLE_RUNTIME_SHADER_COMPILE
 
 namespace {
 
@@ -123,5 +135,22 @@ Result<ShaderBytecode> CompileShader(
 
     return bc;
 }
+
+#else // !AX_ENABLE_RUNTIME_SHADER_COMPILE
+
+Result<ShaderBytecode> CompileShader(
+    std::string_view /*hlslSource*/,
+    std::string_view entryPoint,
+    std::string_view targetProfile,
+    bool             /*debugBuild*/,
+    std::string_view /*cacheDir*/) {
+    return ax::MakeError(ax::ErrorCode::Unsupported,
+        fmt::format("runtime shader compilation is disabled ({}:{}); "
+                    "provide precompiled bytecode instead",
+                    targetProfile, entryPoint),
+        "CompileShader");
+}
+
+#endif // AX_ENABLE_RUNTIME_SHADER_COMPILE
 
 } // namespace ax::render_d3d11

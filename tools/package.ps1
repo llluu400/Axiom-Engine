@@ -85,6 +85,13 @@ if ($LASTEXITCODE -ne 0) { throw "cmake --install 失败" }
 Get-ChildItem -Path (Join-Path $buildDir "bin") -Filter "*.dll" -ErrorAction SilentlyContinue |
     ForEach-Object { Copy-Item $_.FullName $stageDir -Force }
 
+# A2/A3：解压即用入口必须随包存在。
+foreach ($name in @("run-editor.bat", "run-player.bat", "verify.ps1")) {
+    if (-not (Test-Path (Join-Path $stageDir $name))) {
+        throw "安装布局缺少 $name（A2/A3）。请确认 cmake/Packaging.cmake 已安装 tools/dist。"
+    }
+}
+
 # ---------------------------------------------------------------------------
 # 发布前自检：可执行文件不得依赖 VC runtime / 调试 CRT（M10 验收）。
 # ---------------------------------------------------------------------------
@@ -159,6 +166,54 @@ foreach ($name in $licenseCandidates.Keys) {
 if ($missing.Count -gt 0) {
     Write-Warning "未找到以下组件的许可证原文，请手工补入 licenses/：$($missing -join ', ')"
 }
+
+# ---------------------------------------------------------------------------
+# 包清单（A2）：记录随包文件 SHA256，供 verify.ps1 校验下载完整性。
+# 必须在所有文件落盘之后、打 zip 之前生成。
+# ---------------------------------------------------------------------------
+$manifestPath = Join-Path $stageDir "manifest.json"
+
+$gitCommit = "unknown"
+try {
+    $commitOutput = (& git -C $repoRoot rev-parse --short HEAD 2>$null)
+    if ($LASTEXITCODE -eq 0 -and $commitOutput) { $gitCommit = $commitOutput.ToString().Trim() }
+} catch {
+    Write-Warning "无法读取 git commit，manifest 将标记为 unknown。"
+}
+
+# 发布包是否仍带运行时着色器编译（应始终为 false）。
+$runtimeShaderCompile = $false
+$cacheFile = Join-Path $buildDir "CMakeCache.txt"
+if (Test-Path $cacheFile) {
+    $line = Select-String -Path $cacheFile `
+        -Pattern '^AX_ENABLE_RUNTIME_SHADER_COMPILE:BOOL=(ON|OFF)$' | Select-Object -First 1
+    if ($line -and $line.Matches[0].Groups[1].Value -eq 'ON') { $runtimeShaderCompile = $true }
+}
+
+$manifestFiles = Get-ChildItem -Path $stageDir -Recurse -File |
+    Where-Object { $_.FullName -ne $manifestPath } |
+    ForEach-Object {
+        [pscustomobject]@{
+            path   = $_.FullName.Substring($stageDir.Length + 1).Replace('\', '/')
+            bytes  = $_.Length
+            sha256 = (Get-FileHash -Path $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+        }
+    } | Sort-Object path
+
+$manifest = [pscustomobject]@{
+    name                 = "Axiom Engine MVP"
+    version              = $Version
+    gitCommit            = $gitCommit
+    buildPreset          = $Preset
+    generatedAtUtc       = [DateTime]::UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ")
+    runtimeShaderCompile = $runtimeShaderCompile
+    systemDependencies   = @("d3d11.dll", "dxgi.dll")
+    files                = @($manifestFiles)
+}
+$manifestJson = $manifest | ConvertTo-Json -Depth 4
+$utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+[System.IO.File]::WriteAllText($manifestPath, $manifestJson, $utf8NoBom)
+Write-Host "[package] manifest: $manifestPath ($(@($manifestFiles).Count) files)"
 
 # ---------------------------------------------------------------------------
 # Portable ZIP（主产物）

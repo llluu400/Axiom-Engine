@@ -45,7 +45,7 @@ apps/editor        apps/player        apps/sandbox(开发验证宿主)
 - `ax_scene` 允许在公共头暴露 entt（MVP 取舍），但**渲染/平台/资源模块禁止**暴露 entt。
 - `ax_render` 只允许 `ax_core`；需要窗口时只接收 `NativeWindowHandle`（POD），不链接 `ax_platform`。
 - `ax_editor_core` 承担 MVP 的运行时编排（`PieController`：物理/音频/逻辑/固定步长）；规划中的 `ax_runtime` 未单独拆出，二者职责合并，避免空壳层。
-- `ax_editor_core` 不依赖 ImGui 与具体渲染后端：管线着色器源码由 `apps/*` 传入（`PipelineSources`）。
+- `ax_editor_core` 不依赖 ImGui 与具体渲染后端：管线着色器（预编译字节码，可选源码）由 `apps/*` 传入（`PipelineSources`）。
 - `apps/*` 只做入口、窗口循环与 UI；不得包含业务系统逻辑。
 
 ## 3. 进程与线程模型
@@ -480,7 +480,7 @@ public:
 | Mesh | Assimp（仅 glTF/GLB/OBJ） | 位置/法线/UV/索引、submesh、材质槽名 | 不做骨骼/动画；FBX 不列入验收 |
 | Material | 自研 `.axmat` JSON | baseColor/roughness/metallic/albedo 引用 | 无节点图 |
 | AudioClip | 资产只存路径；由音频系统按需解码 | `miniaudio` 声音实例 | 每个源独立解码，限制声源数量 |
-| Shader | 内置 HLSL（运行时 D3DCompile） | SM5.0 字节码缓存（进程内） | 无自定义 shader 热重载（TODO） |
+| Shader | 内置 HLSL，构建期 `fxc` 编译为 DXBC 并内嵌（A1） | SM5.0 字节码；Debug 可选运行时 D3DCompile | 无自定义 shader 热重载（TODO） |
 
 ### 8.4 项目文件（`.axproj`）
 
