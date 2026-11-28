@@ -2,6 +2,9 @@
 out/
 build/
 dist/
+# 例外：发布用启动脚本/校验脚本必须入库
+!tools/dist/
+!tools/dist/**
 
 # 运行产物
 Logs/

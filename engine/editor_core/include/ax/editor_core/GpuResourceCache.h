@@ -4,6 +4,7 @@
 #include "ax/render/Material.h"
 #include "ax/render/Mesh.h"
 #include "ax/render/RenderTypes.h"
+#include "ax/render/ShaderBlob.h"
 
 #include <cstddef>
 #include <string_view>
@@ -20,12 +21,20 @@ class IRenderDevice;
 
 namespace ax::editor {
 
-// 管线着色器源码由应用层提供（editor_core 不依赖具体渲染后端）。
+// 单个着色器阶段：源码（可空）+ 预编译字节码（可空）。
+// 发布构建只提供字节码；开发构建两者都提供。
+struct ShaderStageSource {
+    std::string_view           hlslSource;
+    std::string_view           entryPoint;
+    ax::render::ShaderBlobView bytecode;
+};
+
+// 管线着色器由应用层提供（editor_core 不依赖具体渲染后端）。
 struct PipelineSources {
-    std::string_view blinnPhongVS;
-    std::string_view blinnPhongPS;
-    std::string_view outlineVS;   // 可空：空则跳过选中描边管线
-    std::string_view outlinePS;
+    ShaderStageSource blinnPhongVS;
+    ShaderStageSource blinnPhongPS;
+    ShaderStageSource outlineVS;   // 空则跳过选中描边管线
+    ShaderStageSource outlinePS;
 };
 
 // 编辑器与 Player 共用的 GPU 资源缓存：

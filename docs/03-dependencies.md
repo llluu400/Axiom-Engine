@@ -140,6 +140,10 @@
 ## 7. 版本锁定与升级策略
 
 - 所有第三方版本集中在 `cmake/Dependencies.cmake`（FetchContent）与 `vcpkg.json` + `vcpkg-configuration.json`（vcpkg baseline）。
+- 已锁定的非 tag 依赖：stb → commit `6b5799bae8a1fe3792691ef4b72ae26434c3e799`（stb 无版本 tag；
+  `GIT_TAG master` 已移除）。
+- vcpkg baseline：`vcpkg-configuration.json` 固定到 `2025.12.12`（commit `84bab45d…`），
+  随仓库提交，Release/CI 无需临时生成，保证依赖解析可重复。
 - M1 实际拉取并完成 Linux 编译校验的版本：glm `1.0.1`、spdlog `v1.15.3`、Catch2 `v3.7.1`、SDL3 `release-3.2.0`（headless 构建）。Windows 下 vcpkg 端口的具体版本在首次构建后补记。
 - 升级走独立 PR：必须跑全量测试 + 手动验收 AC-05/AC-13/AC-17/AC-19（渲染/资源/物理/热重载是回归热点）。
 - ImGui docking 分支升级需要人工比对 `imgui_impl_sdl3` / `imgui_impl_dx11` 变更；升级记录写入本文附录（M1 起）。

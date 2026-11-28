@@ -4,6 +4,7 @@
 # tools/package.ps1 生成。安装布局：
 #   axiom-mvp-<ver>/
 #     axiom_editor.exe  axiom_player.exe  axiom_server.exe
+#     run-editor.bat  run-player.bat  verify.ps1  manifest.json （A2/A3，解压即用）
 #     samples/hello_scene/...   （含预构建的 Library/Modules）
 #     docs/ENGINE_MANUAL.md  README.md  THIRD_PARTY_NOTICES.md
 #     licenses/
@@ -24,6 +25,13 @@ endif()
 
 install(FILES
     "${CMAKE_SOURCE_DIR}/assets/icon/axiom.png"
+    DESTINATION .)
+
+# A2/A3：解压即用入口（一键启动 + 完整性校验）。
+install(FILES
+    "${CMAKE_SOURCE_DIR}/tools/dist/run-editor.bat"
+    "${CMAKE_SOURCE_DIR}/tools/dist/run-player.bat"
+    "${CMAKE_SOURCE_DIR}/tools/dist/verify.ps1"
     DESTINATION .)
 
 install(FILES

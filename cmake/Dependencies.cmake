@@ -85,10 +85,11 @@ FetchContent_MakeAvailable(nlohmann_json)
 # ---------------------------------------------------------------------------
 # stb_image 2.30（Public Domain / MIT，单头）。纹理导入（PNG/JPG/TGA）。
 # 头文件库无 CMakeLists；FetchContent_MakeAvailable 只下载源码，再建 INTERFACE 目标。
+# stb 无发布 tag，锁定到具体 commit（禁止 master）。
 # ---------------------------------------------------------------------------
 FetchContent_Declare(stb
     GIT_REPOSITORY https://github.com/nothings/stb.git
-    GIT_TAG        master
+    GIT_TAG        6b5799bae8a1fe3792691ef4b72ae26434c3e799
     GIT_SHALLOW    TRUE
 )
 FetchContent_MakeAvailable(stb)

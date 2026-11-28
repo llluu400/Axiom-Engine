@@ -1,15 +1,15 @@
 #pragma once
 
-#include <d3dcompiler.h>
+#include "ax/core/Result.h"
 
-#include <memory>
-#include <string>
+#include <cstddef>
+#include <cstdint>
+#include <string_view>
 #include <vector>
 
 namespace ax::render_d3d11 {
 
-// 用 D3DCompile 编译 HLSL 源码，返回字节码 blob。
-// 首次编译后落盘到 cacheDir，后续从磁盘加载（避免每帧编译）。
+// 已编译着色器字节码（DXBC）。
 struct ShaderBytecode {
     std::vector<std::uint8_t> data;
 
@@ -17,6 +17,12 @@ struct ShaderBytecode {
     [[nodiscard]] std::size_t GetSize() const { return data.size(); }
 };
 
+// 运行时编译是否可用（由 AX_ENABLE_RUNTIME_SHADER_COMPILE 决定）。
+// 关闭时 CompileShader 返回 Unsupported，调用方必须提供预编译字节码。
+[[nodiscard]] bool RuntimeCompilationEnabled();
+
+// 用 D3DCompile 编译 HLSL 源码，返回字节码 blob。
+// 首次编译后落盘到 cacheDir，后续从磁盘加载。
 Result<ShaderBytecode> CompileShader(
     std::string_view hlslSource,
     std::string_view entryPoint,

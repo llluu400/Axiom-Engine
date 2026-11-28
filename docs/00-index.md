@@ -83,3 +83,5 @@
 | 2026-11-08 | v0.4 | M2–M8 代码与文档交付：渲染/场景/资源/编辑器/PIE/物理/音频/逻辑模块/Player/示例项目/打包；Linux 双配置 112/108 测试通过，Windows 真机验收待执行 |
 | 2026-11-14 | v0.5 | M9/M10 代码与文档交付：ENet 网络层/权威 Transform 复制/AxiomServer/Network 面板；静态 CRT/portable zip/SHA256/符号包/Inno 安装器/tag CI；Linux 双配置 117/113 通过（含 5 个网络用例），使用说明新增第 12/13 章与故障排查 |
 | 2026-11-21 | v0.6 | 复核 M1–M10：Linux 双配置 117/113 通过；M10 干净 Windows 真机验收未完成，G10 未关闭。登记 M11–M19 路线图（`05-roadmap.md`），明确“一次一个里程碑、规格先确认、不自动进入下一阶段” |
+| 2026-11-28 | v0.7 | M10「下载即用」增强（A1–A4）：着色器构建期 fxc 预编译并内嵌（Release 不依赖 d3dcompiler_47.dll）；包内 `manifest.json` + `verify.ps1`；`run-editor.bat`/`run-player.bat` 一键启动；启动失败 MessageBox |
+| 2026-11-28 | v0.8 | M10 收尾：`package.ps1` 依赖检查改为硬门禁（vswhere 定位 dumpbin，缺失即失败，并检查 d3dcompiler）；Server `--portable` 统一写 `AxiomData\Logs`；stb 锁 commit、提交 `vcpkg-configuration.json` baseline；`.gitignore` 放行 `tools/dist/` |

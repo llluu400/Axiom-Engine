@@ -85,22 +85,72 @@ if ($LASTEXITCODE -ne 0) { throw "cmake --install 失败" }
 Get-ChildItem -Path (Join-Path $buildDir "bin") -Filter "*.dll" -ErrorAction SilentlyContinue |
     ForEach-Object { Copy-Item $_.FullName $stageDir -Force }
 
-# ---------------------------------------------------------------------------
-# 发布前自检：可执行文件不得依赖 VC runtime / 调试 CRT（M10 验收）。
-# ---------------------------------------------------------------------------
-$dumpbin = Get-Command dumpbin.exe -ErrorAction SilentlyContinue
-if ($dumpbin) {
-    $forbidden = "VCRUNTIME|MSVCP|ucrtbased|api-ms-win-crt|MSVCR"
-    foreach ($exe in @("axiom_editor.exe", "axiom_player.exe", "axiom_server.exe")) {
-        $dependencies = (& $dumpbin.Source /nologo /dependents (Join-Path $stageDir $exe)) -join "`n"
-        if ($dependencies -match $forbidden) {
-            throw "$exe 仍依赖 VC runtime，请使用 x64-windows-static + AX_STATIC_CRT=ON 构建。"
-        }
+# A2/A3：解压即用入口必须随包存在。
+foreach ($name in @("run-editor.bat", "run-player.bat", "verify.ps1")) {
+    if (-not (Test-Path (Join-Path $stageDir $name))) {
+        throw "安装布局缺少 $name（A2/A3）。请确认 cmake/Packaging.cmake 已安装 tools/dist。"
     }
-    Write-Host "[package] dependency check: no VC runtime DLLs"
-} else {
-    Write-Warning "未找到 dumpbin，跳过 VC runtime 依赖检查。"
 }
+
+# ---------------------------------------------------------------------------
+# 发布前自检（硬门禁，失败即中止）：
+#   1) 三个 exe 不得依赖 VC runtime / 调试 CRT；
+#   2) 未启用运行时着色器编译时不得依赖 d3dcompiler_47.dll。
+# 找不到 dumpbin 直接失败，不跳过——否则无法证明“下载即用”。
+# ---------------------------------------------------------------------------
+function Resolve-Dumpbin {
+    $onPath = Get-Command dumpbin.exe -ErrorAction SilentlyContinue
+    if ($onPath) { return $onPath.Source }
+
+    # 未进入 Developer PowerShell 时，通过 vswhere 定位 VS 工具链里的 dumpbin。
+    $vswhere = Join-Path "${env:ProgramFiles(x86)}" "Microsoft Visual Studio\Installer\vswhere.exe"
+    if (-not (Test-Path $vswhere)) { return $null }
+    $vsPath = & $vswhere -latest -products * `
+        -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 `
+        -property installationPath
+    if (-not $vsPath) { return $null }
+    $vsPath = ($vsPath | Select-Object -First 1).ToString().Trim()
+    if (-not $vsPath) { return $null }
+    $toolRoot = Join-Path $vsPath "VC\Tools\MSVC"
+    if (-not (Test-Path $toolRoot)) { return $null }
+    $candidates = Get-ChildItem -Path $toolRoot -Directory |
+        Sort-Object Name -Descending |
+        ForEach-Object { Join-Path $_.FullName "bin\Hostx64\x64\dumpbin.exe" }
+    foreach ($candidate in $candidates) {
+        if (Test-Path $candidate) { return $candidate }
+    }
+    return $null
+}
+
+# 读取构建配置，决定是否允许 d3dcompiler 依赖。
+$runtimeShaderCompile = $false
+$cacheFile = Join-Path $buildDir "CMakeCache.txt"
+if (Test-Path $cacheFile) {
+    $cacheLine = Select-String -Path $cacheFile `
+        -Pattern '^AX_ENABLE_RUNTIME_SHADER_COMPILE:BOOL=(ON|OFF)$' | Select-Object -First 1
+    if ($cacheLine -and $cacheLine.Matches[0].Groups[1].Value -eq 'ON') {
+        $runtimeShaderCompile = $true
+    }
+}
+
+$dumpbin = Resolve-Dumpbin
+if (-not $dumpbin) {
+    throw "未找到 dumpbin.exe（Visual Studio C++ 工具链）。发布必须验证运行时依赖，" +
+          "请安装 VS2022“使用 C++ 的桌面开发”工作负载后重试。"
+}
+
+$forbidden = "VCRUNTIME|MSVCP|ucrtbased|api-ms-win-crt|MSVCR"
+if (-not $runtimeShaderCompile) { $forbidden += "|d3dcompiler" }
+foreach ($exe in @("axiom_editor.exe", "axiom_player.exe", "axiom_server.exe")) {
+    $dependencies = (& $dumpbin /nologo /dependents (Join-Path $stageDir $exe)) -join "`n"
+    if ($LASTEXITCODE -ne 0) { throw "dumpbin 检查 $exe 失败（退出码 $LASTEXITCODE）。" }
+    if ($dependencies -match $forbidden) {
+        throw "$exe 依赖被禁止的运行时 DLL（VC runtime 或 d3dcompiler）。" +
+              "请使用 x64-windows-static + AX_STATIC_CRT=ON + " +
+              "AX_ENABLE_RUNTIME_SHADER_COMPILE=OFF 重新构建。"
+    }
+}
+Write-Host "[package] dependency check: no VC runtime / d3dcompiler imports"
 
 # ---------------------------------------------------------------------------
 # 第三方许可证原文（兼容 x64-windows-static / -static-md 两种 vcpkg 前缀）
@@ -159,6 +209,45 @@ foreach ($name in $licenseCandidates.Keys) {
 if ($missing.Count -gt 0) {
     Write-Warning "未找到以下组件的许可证原文，请手工补入 licenses/：$($missing -join ', ')"
 }
+
+# ---------------------------------------------------------------------------
+# 包清单（A2）：记录随包文件 SHA256，供 verify.ps1 校验下载完整性。
+# 必须在所有文件落盘之后、打 zip 之前生成。
+# ---------------------------------------------------------------------------
+$manifestPath = Join-Path $stageDir "manifest.json"
+
+$gitCommit = "unknown"
+try {
+    $commitOutput = (& git -C $repoRoot rev-parse --short HEAD 2>$null)
+    if ($LASTEXITCODE -eq 0 -and $commitOutput) { $gitCommit = $commitOutput.ToString().Trim() }
+} catch {
+    Write-Warning "无法读取 git commit，manifest 将标记为 unknown。"
+}
+
+$manifestFiles = Get-ChildItem -Path $stageDir -Recurse -File |
+    Where-Object { $_.FullName -ne $manifestPath } |
+    ForEach-Object {
+        [pscustomobject]@{
+            path   = $_.FullName.Substring($stageDir.Length + 1).Replace('\', '/')
+            bytes  = $_.Length
+            sha256 = (Get-FileHash -Path $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+        }
+    } | Sort-Object path
+
+$manifest = [pscustomobject]@{
+    name                 = "Axiom Engine MVP"
+    version              = $Version
+    gitCommit            = $gitCommit
+    buildPreset          = $Preset
+    generatedAtUtc       = [DateTime]::UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ")
+    runtimeShaderCompile = $runtimeShaderCompile
+    systemDependencies   = @("d3d11.dll", "dxgi.dll")
+    files                = @($manifestFiles)
+}
+$manifestJson = $manifest | ConvertTo-Json -Depth 4
+$utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+[System.IO.File]::WriteAllText($manifestPath, $manifestJson, $utf8NoBom)
+Write-Host "[package] manifest: $manifestPath ($(@($manifestFiles).Count) files)"
 
 # ---------------------------------------------------------------------------
 # Portable ZIP（主产物）

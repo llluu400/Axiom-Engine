@@ -13,5 +13,10 @@ target_include_directories(ax_platform PUBLIC
 target_link_libraries(ax_platform PUBLIC ax_core)
 ax_link_sdl3(ax_platform)
 
+# A4：启动失败提示使用 MessageBoxW（user32）。
+if(WIN32)
+    target_link_libraries(ax_platform PUBLIC user32)
+endif()
+
 ax_apply_warnings(ax_platform)
 ax_apply_platform_definitions(ax_platform)

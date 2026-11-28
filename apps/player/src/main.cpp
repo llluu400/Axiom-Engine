@@ -7,6 +7,7 @@
 #include "ax/editor_core/PieController.h"
 #include "ax/editor_core/Project.h"
 #include "ax/editor_core/SceneDraw.h"
+#include "ax/platform/FatalError.h"
 #include "ax/platform/Input.h"
 #include "ax/platform/Platform.h"
 #include "ax/platform/Window.h"
@@ -159,7 +160,7 @@ void WriteStats(float fps, float p95Ms, const ax::render::SceneRenderer::Stats& 
 
 } // namespace
 
-int main(int argc, char** argv) {
+static int RunPlayer(int argc, char** argv) {
     PlayerOptions options;
 
     for (int i = 1; i < argc; ++i) {
@@ -317,8 +318,10 @@ int main(int argc, char** argv) {
     ax::editor::GpuResourceCache cache;
     cache.SetAssetDatabase(&assetDb);
     const ax::editor::PipelineSources pipelineSources{
-        ax::render_d3d11::shaders::kBlinnPhongVS,
-        ax::render_d3d11::shaders::kBlinnPhongPS,
+        {ax::render_d3d11::shaders::BlinnPhongVSSource(), "VS_main",
+         ax::render_d3d11::shaders::BlinnPhongVS()},
+        {ax::render_d3d11::shaders::BlinnPhongPSSource(), "PS_main",
+         ax::render_d3d11::shaders::BlinnPhongPS()},
         {},   // Player 不需要选中描边管线
         {},
     };
@@ -503,4 +506,22 @@ int main(int argc, char** argv) {
     ax::Log::Flush();
     ax::Log::Shutdown();
     return 0;
+}
+
+// A4：启动失败时给出用户可见提示（自动化运行不弹窗，避免 CI 阻塞）。
+int main(int argc, char** argv) {
+    const int code = RunPlayer(argc, argv);
+    if (code == 0 || code == 2) return code;   // 2 = 参数错误，已打印用法
+
+    bool automation = false;
+    for (int i = 1; i < argc; ++i) {
+        if (std::string_view(argv[i]) == "--frames") { automation = true; break; }
+    }
+    if (automation || std::getenv("AX_NO_ERROR_DIALOG") != nullptr) return code;
+
+    ax::ShowFatalError("Axiom Player",
+        fmt::format("Player 启动失败（退出码 {}）。\n\n日志目录：\n{}\n\n"
+                    "请确认示例项目路径正确、显卡驱动支持 D3D11。",
+                    code, ax::editor::paths::LogsDirectory()));
+    return code;
 }

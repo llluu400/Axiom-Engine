@@ -226,6 +226,9 @@ powershell -ExecutionPolicy Bypass -File tools\run-sandbox.ps1 -SandboxArgs "--f
 | CMake 版本低于 3.28 | 工具过旧 | 升级 CMake |
 | 首次配置很慢 | 正在编译 SDL3/spdlog/Catch2 | 等待；后续增量与缓存会快很多 |
 | 链接错误 `SDL_Init` 等未解析 | SDL3 目标未链接 | 确认 `cmake/PlatformWindows.cmake` 的 `ax_link_sdl3` 生效，重新配置 |
+| 配置报错 `未找到 fxc.exe` | 构建机缺少 Windows SDK 的着色器编译器 | 在 VS 开发者命令行构建，或 `-DAX_FXC_EXECUTABLE=<Windows Kits>\bin\<ver>\x64\fxc.exe` |
+| 着色器改动后仍显示旧效果 | Release 使用构建期 DXBC | 重新构建（fxc 会重跑）；开发期可 `-DAX_ENABLE_RUNTIME_SHADER_COMPILE=ON` |
+| 打包报错 `未找到 dumpbin.exe` | 未安装 C++ 工具链或 VS 安装损坏 | 安装 VS2022“使用 C++ 的桌面开发”；脚本会通过 vswhere 自动定位 |
 | PowerShell 提示禁止运行脚本 | 执行策略 | 在命令前加 `-ExecutionPolicy Bypass` |
 
 ### 2.7 无平台构建（core/math 测试）
@@ -859,7 +862,7 @@ out\build\windows-x64-release\bin\axiom_player.exe --project samples\hello_scene
 | `--frames <N>` | 0 | 运行 N 帧后退出（冒烟） |
 | `--duration <秒>` | 0 | 运行 N 秒后退出 |
 | `--log-level <level>` | `info` | trace/debug/info/warn/error |
-| `--portable` | 关 | 日志写入 exe 旁 `Logs/`，否则 `%LOCALAPPDATA%\Axiom\Logs` |
+| `--portable` | 关 | 日志写入 exe 旁 `AxiomData\Logs`，否则 `%LOCALAPPDATA%\Axiom\Logs` |
 | `--help` | — | 用法 |
 
 服务器每秒输出一行统计：
@@ -964,7 +967,13 @@ ctest --test-dir out\build\windows-x64-release -R "Net:" --output-on-failure
 
 - 预设 `windows-x64-release`：`VCPKG_TARGET_TRIPLET=x64-windows-static` + `AX_STATIC_CRT=ON`；
 - MSVC 运行库静态链接（`/MT`），第三方库尽量使用 vcpkg 静态 triplet；
-- 着色器以 `EmbeddedShaders.h` 内置，图标/版本信息资源（`assets/icon/axiom.rc`）编入 exe；
+- 依赖版本锁定：vcpkg 走仓库内 `vcpkg-configuration.json` 的 baseline；FetchContent 全部锁定到
+  tag 或 commit（禁止 `master/main`，含 stb）；
+- 着色器在**构建期**由 Windows SDK 的 `fxc` 编译为 DXBC，并以字节数组内嵌（`cmake/EmbedShaders.cmake`）；
+  发布包不调用 `D3DCompile`，因此不依赖 `d3dcompiler_47.dll`；
+- Debug 预设默认 `AX_ENABLE_RUNTIME_SHADER_COMPILE=ON`（可用 HLSL 源码现场编译，便于定位着色器错误），
+  Release 默认 `OFF`（只用预编译字节码）；构建机需要 Windows SDK 提供 `fxc.exe`；
+- 图标/版本信息资源（`assets/icon/axiom.rc`）编入 exe；
 - Debug 预设仍为 `/MDd` + `x64-windows-static-md`，**不得用于发布**。
 
 ```powershell
@@ -991,6 +1000,26 @@ pwsh tools\package.ps1 -SkipBuild -Symbols -Installer
 | `dist/SHA256SUMS.txt` | 上述产物的 SHA256 |
 | `licenses/` | 第三方许可证原文（随包分发） |
 
+解压后的根目录（A2/A3）：
+
+| 文件 | 说明 |
+|---|---|
+| `run-editor.bat` | 一键启动编辑器；启动失败时保留窗口并提示退出码与日志路径 |
+| `run-player.bat` | 一键启动 Player（示例：`run-player.bat --project samples\hello_scene\hello_scene.axproj`） |
+| `verify.ps1` | 按 `manifest.json` 校验包内每个文件的 SHA256 |
+| `manifest.json` | 版本、commit、构建预设、文件哈希、`runtimeShaderCompile=false` |
+
+```powershell
+# 解压后先校验完整性（PASS/FAIL，退出码 0/1）
+powershell -ExecutionPolicy Bypass -File verify.ps1
+```
+
+启动失败时编辑器/Player 会弹出错误对话框（含退出码与日志目录）；自动化场景
+（`--frames`）或设置 `AX_NO_ERROR_DIALOG=1` 时不弹窗，避免阻塞 CI。
+
+`package.ps1` 的依赖检查是**硬门禁**：找不到 `dumpbin` 直接失败（不跳过）；任一 exe 依赖
+VC runtime，或在 `runtimeShaderCompile=false` 时依赖 `d3dcompiler_47.dll`，都会中止打包。
+
 发布 CI：推送 `v*` 标签（或手动 `workflow_dispatch`）触发
 `.github/workflows/release.yml`，依次执行 Release 构建 → ctest → 打包 →
 生成校验和 → 上传 GitHub Release（portable/symbols/setup/SHA256SUMS）。
@@ -1013,17 +1042,24 @@ pwsh tools\package.ps1 -SkipBuild -Symbols -Installer
 
 1. 复制 `axiom-mvp-<ver>-portable.zip`，用 `certutil -hashfile <zip> SHA256`
    与 `SHA256SUMS.txt` 比对；
-2. 解压到任意目录，双击 `axiom_editor.exe`：应直接出现窗口，无缺失 DLL/VC runtime 弹窗；
-3. File → Open Project 打开 `samples\hello_scene\hello_scene.axproj`，Play 运行；
-4. 运行 `axiom_player.exe --project samples\hello_scene\hello_scene.axproj --frames 200`
+2. 解压到任意目录，先运行 `verify.ps1`：应输出 `[verify] PASS`；
+3. 双击 `run-editor.bat`：应直接出现窗口，无缺失 DLL/VC runtime 弹窗；
+4. File → Open Project 打开 `samples\hello_scene\hello_scene.axproj`，Play 运行；
+5. 运行 `axiom_player.exe --project samples\hello_scene\hello_scene.axproj --frames 200`
    与 `axiom_server.exe --scene samples\hello_scene\scenes\main.axscene.json --frames 60`；
-5. 确认 `%LOCALAPPDATA%\Axiom` 生成；再用 `--portable` 启动，确认写入 exe 旁 `AxiomData/`；
-6. 若生成安装器，执行安装 → 启动 → 卸载：安装目录被删除，`%LOCALAPPDATA%\Axiom` 保留；
-7. 记录构建预设、commit、Windows 版本、截图与日志，回填 `docs/04-acceptance.md`。
+6. 确认 `%LOCALAPPDATA%\Axiom` 生成；再用 `--portable` 启动三个程序，确认都写入 exe 旁 `AxiomData\Logs`；
+7. 若生成安装器，执行安装 → 启动 → 卸载：安装目录被删除，`%LOCALAPPDATA%\Axiom` 保留；
+8. 记录构建预设、commit、Windows 版本、截图与日志，回填 `docs/04-acceptance.md`。
+
+故障注入验证（A4）：临时禁用显卡驱动或在 RDP 基础会话运行 `run-editor.bat`，
+应看到错误对话框与日志目录，而不是“双击无反应”。
 
 ### 13.5 发布前检查清单
 
 - [ ] `dumpbin /dependents` 无 `VCRUNTIME/MSVCP/ucrtbased/api-ms-win-crt`；
+- [ ] `dumpbin /dependents` 无 `d3dcompiler_47.dll`（Release 应只使用预编译 DXBC）；
+- [ ] 包内存在 `run-editor.bat`、`run-player.bat`、`verify.ps1`、`manifest.json`；
+- [ ] `verify.ps1` 输出 PASS；`manifest.json` 中 `runtimeShaderCompile` 为 `false`；
 - [ ] 三个 exe 均存在，示例项目含预构建模块；
 - [ ] `licenses/` 覆盖实际链接的第三方库（含 ENet）；
 - [ ] `SHA256SUMS.txt` 与实际产物一致；
@@ -1115,6 +1151,7 @@ pwsh tools\package.ps1 -SkipBuild -Symbols -Installer
 | `AX_EDITOR_CONFIG_DIR` | 覆盖配置目录（默认 `%LOCALAPPDATA%\Axiom`）；`--portable` 等价于指向 exe 旁 `AxiomData` |
 | `AX_EDITOR_INI` | 覆盖编辑器布局 ini 路径（默认 `<配置目录>\editor_layout.ini`） |
 | `AX_D3D11_WARP` | 设为 `1`/`true` 时强制 WARP（等价 `--warp`） |
+| `AX_NO_ERROR_DIALOG` | 设为任意值时，启动失败不弹对话框（CI/脚本用）；`--frames` 也会自动抑制弹窗 |
 | `AX_AUDIO_NULL` | 未实现（Player 用 `--null-audio`；单测通过 `nullDevice` 显式启用空设备） |
 | `SDL_VIDEODRIVER` | SDL3 驱动选择；Linux 校验时用 `offscreen`（Windows 不需要） |
 

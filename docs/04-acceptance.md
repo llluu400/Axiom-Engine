@@ -101,7 +101,12 @@
 | AC-38 | M10 | M | 示例项目可打开 | 干净机打开 `samples\hello_scene\hello_scene.axproj` 并 Play | 场景、预构建逻辑模块、资源均可加载 |
 | AC-39 | M10 | M | 安装/卸载无残留 | 运行 `-Installer` 生成的 setup → 卸载 | 安装目录被删除；`%LOCALAPPDATA%\Axiom` 按设计保留，删除后完全清理 |
 | AC-40 | M10 | A | tag CI Release | 推送 `v*` 标签（或手动触发 release workflow） | Release 构建、ctest、打包、SHA256、上传 GitHub Release 全绿 |
-| AC-41 | M10 | A | portable 数据目录 | 分别默认与 `--portable` 启动 editor/player/server | 默认写 `%LOCALAPPDATA%\Axiom`；`--portable` 写 exe 旁 `AxiomData` |
+| AC-41 | M10 | A | portable 数据目录 | 分别默认与 `--portable` 启动 editor/player/server | 默认写 `%LOCALAPPDATA%\Axiom`；`--portable` 写 exe 旁 `AxiomData`（三个程序一致） |
+| AC-42 | M10 | A | 预编译着色器 | Release 构建后 `dumpbin /dependents axiom_editor.exe` | 无 `d3dcompiler_47.dll`；Release 不调用 `D3DCompile` |
+| AC-43 | M10 | A | 包内完整性校验 | 解压后运行 `verify.ps1`；再修改任一文件重跑 | 首次 PASS；修改后 MISMATCH/MISSING 且退出码 1 |
+| AC-44 | M10 | M | 一键启动与失败可见 | 双击 `run-editor.bat`；再在禁用显卡驱动/基础会话下启动 | 正常出窗口；失败时命令行窗口保留并弹错误对话框（含退出码与日志路径） |
+| AC-45 | M10 | A/M | 开发期运行时编译 | Debug 构建启动 Editor，修改 HLSL 后重新构建运行 | `AX_ENABLE_RUNTIME_SHADER_COMPILE=ON` 走 D3DCompile 路径且渲染正常 |
+| AC-46 | M10 | A | 发布检查不可跳过 | 在未导入 VS 环境的普通 PowerShell 运行 `package.ps1` | 自动定位 dumpbin；找不到时打包失败而非警告跳过 |
 
 ## 3. 自动化测试清单
 
@@ -169,7 +174,7 @@
 | G7（M7 退出） | AC-17、AC-18、AC-19、AC-29、AC-30 | 打包/文档未定稿 |
 | G8（MVP 完成） | AC-01…AC-30 全部通过（含 AC-21、AC-22、AC-25、AC-28） | 第 8 节路线图项、文档中标注的 MVP 限制 |
 | G9（M9 退出） | AC-31…AC-34 自动化通过（Linux 侧已 PASS）；AC-35 Network 面板 Windows 实测 | 双机联机体验、防火墙配置 |
-| G10（M10 退出 / M11 启动前置） | AC-36…AC-41 全部通过（干净机、无 VC runtime、示例项目、安装卸载、tag CI、portable 数据目录） | 无；G10 未关闭不得启动 M11 |
+| G10（M10 退出 / M11 启动前置） | AC-36…AC-46 全部通过（干净机、无 VC runtime/d3dcompiler、示例项目、安装卸载、tag CI、portable 数据目录、包内校验） | 无；G10 未关闭不得启动 M11 |
 
 ## 7. 缺陷分级与阻断规则
 
@@ -251,3 +256,15 @@ Windows 真机待执行（M9/M10 门禁）：
 - AC-36/37/38：干净 Windows 虚拟机解压 portable zip，双击编辑器并打开 hello_scene；
 - AC-39/41：Inno Setup 安装/卸载与 `--portable` 数据目录；
 - AC-40：推送 `v*` 标签验证 Release workflow 与 GitHub Release 产物。
+
+### 11.1 M10「下载即用」增强与收尾（2026-11-28）
+
+| 项 | 实现 | 验证状态 |
+|---|---|---|
+| A1 着色器构建期预编译 | `cmake/EmbedShaders.cmake` 调 `fxc` 生成内嵌 DXBC；Release 不链接 `d3dcompiler` | Linux 侧脚本与生成物语法已校验；Windows 待验（AC-42/45） |
+| A2 包内清单与校验 | `package.ps1` 生成 `manifest.json`；包内 `verify.ps1` | 待 Windows 真机（AC-43） |
+| A3 一键运行脚本 | `run-editor.bat` / `run-player.bat`，失败保留窗口 | 待 Windows 真机（AC-44） |
+| A4 启动失败可读提示 | `ax::ShowFatalError`（MessageBox），`--frames`/`AX_NO_ERROR_DIALOG` 抑制 | 待 Windows 真机（AC-44） |
+| M10 收尾 1：dumpbin 硬门禁 | 自动经 vswhere 定位；缺失即失败；同时拒绝 `d3dcompiler_47.dll` 依赖 | 待 Windows 真机（AC-42/46） |
+| M10 收尾 2：Server portable 路径 | `--portable` 统一写 `<exe>\AxiomData\Logs` | 待 Windows 真机（AC-41） |
+| M10 收尾 3：依赖锁定 | stb 锁 commit；提交 `vcpkg-configuration.json` baseline | 配置已提交，待 Windows 完整构建验证 |
