@@ -9,6 +9,8 @@ SHA256SUMS.txt（可选符号包 / Inno Setup 安装器）。
   pwsh -File tools\package.ps1 -Preset windows-x64-release -Version 0.1.0
   pwsh -File tools\package.ps1 -SkipBuild -Symbols
   pwsh -File tools\package.ps1 -SkipBuild -Installer      # 需安装 Inno Setup 6
+  pwsh -File tools\package.ps1 -Installer -AutoInstall    # 缺 Inno 时自动安装
+  pwsh -File tools\package.ps1 -AutoInstall -Offline -InstallerCache D:\installers
 #>
 [CmdletBinding()]
 param(
@@ -17,7 +19,10 @@ param(
     [string]$Version = "0.1.0",
     [switch]$SkipBuild,
     [switch]$Symbols,
-    [switch]$Installer
+    [switch]$Installer,
+    [switch]$AutoInstall,
+    [switch]$Offline,
+    [string]$InstallerCache = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -31,8 +36,59 @@ $zipPath = Join-Path $repoRoot "dist/$stageName-portable.zip"
 $symbolsZip = Join-Path $repoRoot "dist/$stageName-symbols.zip"
 $installerPath = Join-Path $repoRoot "dist/$stageName-setup.exe"
 
+Import-Module (Join-Path $PSScriptRoot "DependencyCheck.psm1") -Force
+
+function Find-AxiomDumpbinPath {
+    # PATH 中没有 dumpbin 时，用 vswhere 定位 MSVC 的 dumpbin.exe（取最高工具集版本）。
+    $pf86 = [Environment]::GetEnvironmentVariable("ProgramFiles(x86)")
+    if ([string]::IsNullOrWhiteSpace($pf86)) { return $null }
+    $vswhere = Join-Path $pf86 "Microsoft Visual Studio\Installer\vswhere.exe"
+    if (-not (Test-Path $vswhere)) { return $null }
+
+    $vsPath = (& $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath | Select-Object -First 1)
+    if (-not $vsPath) { return $null }
+
+    $toolsRoot = Join-Path $vsPath "VC\Tools\MSVC"
+    if (-not (Test-Path $toolsRoot)) { return $null }
+
+    $versions = @(Get-ChildItem -Path $toolsRoot -Directory -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -match "^\d+(\.\d+)+$" } |
+        Sort-Object { [version]$_.Name } -Descending)
+    foreach ($dir in $versions) {
+        $candidate = Join-Path $dir.FullName "bin\Hostx64\x64\dumpbin.exe"
+        if (Test-Path $candidate) { return $candidate }
+    }
+    return $null
+}
+
+# ---------------------------------------------------------------------------
+# 打包前依赖检查（Package 范围）。
+# ---------------------------------------------------------------------------
+Assert-AxiomDependencies -Scope Package -AutoInstall:$AutoInstall -Offline:$Offline -InstallerCache $InstallerCache
+
+# -Installer 时额外要求 Inno Setup 6 的 ISCC.exe（缺失且 -AutoInstall 则安装）。
+if ($Installer) {
+    $innoItem = @(Get-AxiomDependencyReport -Scope Package | Where-Object { $_.Name -like "Inno*" })[0]
+    if (-not $innoItem) {
+        throw "依赖报告中缺少 Inno Setup 项，无法校验 ISCC.exe。"
+    }
+    if (-not $innoItem.Found) {
+        if ($AutoInstall) {
+            Write-Host "[package] 未找到 Inno Setup 6，尝试自动安装 ..."
+            $innoItem.Required = $true
+            Install-AxiomDependencies -Report @($innoItem) -AllowInno -Offline:$Offline -InstallerCache $InstallerCache
+            $innoItem = @(Get-AxiomDependencyReport -Scope Package | Where-Object { $_.Name -like "Inno*" })[0]
+        }
+        if ((-not $innoItem) -or (-not $innoItem.Found)) {
+            throw "未找到 Inno Setup 6（ISCC.exe）。请安装后重试：winget install --id JRSoftware.InnoSetup -e --silent，或去掉 -Installer。"
+        }
+    }
+}
+
 if (-not $SkipBuild) {
-    & pwsh -NoProfile -File (Join-Path $PSScriptRoot "build.ps1") -Preset $Preset
+    # 用当前 PowerShell 宿主，避免系统只有 Windows PowerShell 5.1（无 pwsh）时失败。
+    $hostExe = (Get-Process -Id $PID).Path
+    & $hostExe -NoProfile -File (Join-Path $PSScriptRoot "build.ps1") -Preset $Preset
     if ($LASTEXITCODE -ne 0) { throw "构建失败（退出码 $LASTEXITCODE）" }
 }
 
@@ -86,21 +142,33 @@ Get-ChildItem -Path (Join-Path $buildDir "bin") -Filter "*.dll" -ErrorAction Sil
     ForEach-Object { Copy-Item $_.FullName $stageDir -Force }
 
 # ---------------------------------------------------------------------------
-# 发布前自检：可执行文件不得依赖 VC runtime / 调试 CRT（M10 验收）。
+# 发布前自检（硬门禁）：可执行文件不得依赖 VC runtime / 调试 CRT，
+# 也不得依赖 d3dcompiler_47.dll（应以 AX_ENABLE_RUNTIME_SHADER_COMPILE=OFF 构建）。
 # ---------------------------------------------------------------------------
-$dumpbin = Get-Command dumpbin.exe -ErrorAction SilentlyContinue
-if ($dumpbin) {
-    $forbidden = "VCRUNTIME|MSVCP|ucrtbased|api-ms-win-crt|MSVCR"
-    foreach ($exe in @("axiom_editor.exe", "axiom_player.exe", "axiom_server.exe")) {
-        $dependencies = (& $dumpbin.Source /nologo /dependents (Join-Path $stageDir $exe)) -join "`n"
-        if ($dependencies -match $forbidden) {
-            throw "$exe 仍依赖 VC runtime，请使用 x64-windows-static + AX_STATIC_CRT=ON 构建。"
-        }
-    }
-    Write-Host "[package] dependency check: no VC runtime DLLs"
+$dumpbinCommand = Get-Command dumpbin.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+if ($dumpbinCommand) {
+    $dumpbinPath = $dumpbinCommand.Source
 } else {
-    Write-Warning "未找到 dumpbin，跳过 VC runtime 依赖检查。"
+    $dumpbinPath = Find-AxiomDumpbinPath
 }
+if (-not $dumpbinPath) {
+    throw "未找到 dumpbin.exe（PATH 与 Visual Studio 中均未找到）。请安装 VS2022 C++ 工作负载，或从「x64 Native Tools Command Prompt for VS 2022」运行本脚本。"
+}
+
+$forbidden = "VCRUNTIME|MSVCP|ucrtbased|api-ms-win-crt|MSVCR"
+foreach ($exe in @("axiom_editor.exe", "axiom_player.exe", "axiom_server.exe")) {
+    $dependencies = (& $dumpbinPath /nologo /dependents (Join-Path $stageDir $exe)) -join "`n"
+    if ($LASTEXITCODE -ne 0) {
+        throw "dumpbin 分析 $exe 失败（退出码 $LASTEXITCODE）"
+    }
+    if ($dependencies -match $forbidden) {
+        throw "$exe 仍依赖 VC runtime，请使用 x64-windows-static + AX_STATIC_CRT=ON 构建。"
+    }
+    if ($dependencies -match "(?i)d3dcompiler") {
+        throw "$exe 依赖 d3dcompiler_47.dll，发布包禁止依赖该 DLL。请以 AX_ENABLE_RUNTIME_SHADER_COMPILE=OFF 构建。"
+    }
+}
+Write-Host "[package] dependency check: no VC runtime / d3dcompiler DLLs"
 
 # ---------------------------------------------------------------------------
 # 第三方许可证原文（兼容 x64-windows-static / -static-md 两种 vcpkg 前缀）
@@ -161,6 +229,45 @@ if ($missing.Count -gt 0) {
 }
 
 # ---------------------------------------------------------------------------
+# manifest.json：发布包内容清单（SHA256），供 tools/dist/verify.ps1 校验。
+# 路径相对 stage 根、统一使用 "/"；排除 manifest.json 自身；UTF-8 无 BOM。
+# ---------------------------------------------------------------------------
+$stageRoot = (Resolve-Path -LiteralPath $stageDir).Path
+$manifestFiles = @()
+foreach ($file in @(Get-ChildItem -Path $stageDir -Recurse -File)) {
+    $relative = $file.FullName.Substring($stageRoot.Length).TrimStart([char[]]@("\", "/")) -replace "\\", "/"
+    if ($relative -eq "manifest.json") { continue }
+    $hash = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+    $manifestFiles += [pscustomobject]@{
+        path   = $relative
+        sha256 = $hash
+    }
+}
+$manifestFiles = @($manifestFiles | Sort-Object -Property path)
+
+$gitCommit = ""
+try {
+    $gitOutput = & git rev-parse --short HEAD 2>$null
+    if (($LASTEXITCODE -eq 0) -and $gitOutput) {
+        $gitCommit = ($gitOutput | Select-Object -First 1).Trim()
+    }
+} catch {
+    $gitCommit = ""
+}
+
+$manifest = [ordered]@{
+    version     = $Version
+    gitCommit   = $gitCommit
+    generatedAt = [DateTime]::UtcNow.ToString("o")
+    files       = @($manifestFiles)
+}
+$manifestJson = $manifest | ConvertTo-Json -Depth 5
+$manifestPath = Join-Path $stageDir "manifest.json"
+$manifestEncoding = New-Object System.Text.UTF8Encoding($false)
+[System.IO.File]::WriteAllText($manifestPath, $manifestJson, $manifestEncoding)
+Write-Host "[package] manifest: $manifestPath ($($manifestFiles.Count) files)"
+
+# ---------------------------------------------------------------------------
 # Portable ZIP（主产物）
 # ---------------------------------------------------------------------------
 New-Item -ItemType Directory -Force (Split-Path -Parent $zipPath) | Out-Null
@@ -196,6 +303,10 @@ if ($Installer) {
         "$env:ProgramFiles\Inno Setup 6\ISCC.exe"
     )
     $iscc = $isccCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+    if (-not $iscc) {
+        $isccCommand = Get-Command ISCC.exe -ErrorAction SilentlyContinue
+        if ($isccCommand) { $iscc = $isccCommand.Source }
+    }
     if (-not $iscc) { throw "未找到 Inno Setup 6（ISCC.exe）。请安装后重试或去掉 -Installer。" }
 
     $script = Join-Path $repoRoot "tools/installer/axiom.iss"

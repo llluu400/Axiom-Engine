@@ -20,12 +20,19 @@ class IRenderDevice;
 
 namespace ax::editor {
 
-// 管线着色器源码由应用层提供（editor_core 不依赖具体渲染后端）。
+// 管线着色器来源由应用层提供（editor_core 不依赖具体渲染后端）。
+// 优先使用预编译 DXBC；source 非空时供运行时编译回退。
+struct ShaderSource {
+    std::string_view source;             // 运行期编译用；预编译路径可为空
+    std::string_view entryPoint;         // "VS_main" / "PS_main"
+    ax::render::ShaderBlobView bytecode; // 预编译 DXBC；空则回退源码编译
+    [[nodiscard]] bool Empty() const { return source.empty() && bytecode.Empty(); }
+};
 struct PipelineSources {
-    std::string_view blinnPhongVS;
-    std::string_view blinnPhongPS;
-    std::string_view outlineVS;   // 可空：空则跳过选中描边管线
-    std::string_view outlinePS;
+    ShaderSource blinnPhongVS;
+    ShaderSource blinnPhongPS;
+    ShaderSource outlineVS;  // Empty() 时跳过选中描边管线
+    ShaderSource outlinePS;
 };
 
 // 编辑器与 Player 共用的 GPU 资源缓存：

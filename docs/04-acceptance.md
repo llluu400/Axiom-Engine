@@ -102,6 +102,11 @@
 | AC-39 | M10 | M | 安装/卸载无残留 | 运行 `-Installer` 生成的 setup → 卸载 | 安装目录被删除；`%LOCALAPPDATA%\Axiom` 按设计保留，删除后完全清理 |
 | AC-40 | M10 | A | tag CI Release | 推送 `v*` 标签（或手动触发 release workflow） | Release 构建、ctest、打包、SHA256、上传 GitHub Release 全绿 |
 | AC-41 | M10 | A | portable 数据目录 | 分别默认与 `--portable` 启动 editor/player/server | 默认写 `%LOCALAPPDATA%\Axiom`；`--portable` 写 exe 旁 `AxiomData` |
+| AC-42 | M10 | A | 构建期着色器预编译 | Release 构建后 `dumpbin /dependents` 检查三个 exe，并确认包内无 `d3dcompiler_47.dll` | 不依赖 `d3dcompiler`；着色器由构建期 `fxc` 预编译内嵌 |
+| AC-43 | M10 | A | 依赖检查/自动安装 | 在缺少 CMake/Ninja 的 Windows 上先 `bootstrap.ps1 -CheckOnly`，再 `bootstrap.ps1 -AutoInstall` | CheckOnly 列出缺失并以退出码 1 结束；AutoInstall 后检查通过；CI 下拒绝安装 |
+| AC-44 | M10 | A | 离线/内网安装 | 断网机器执行 `bootstrap.ps1 -AutoInstall -Offline -InstallerCache <dir>` | 仅用本地缓存安装；缺包时汇总缺失清单并以非 0 退出 |
+| AC-45 | M10 | A | 包完整性校验 | 解压 portable zip 后运行 `verify.ps1`；篡改任一文件再运行 | PASS 退出 0；缺文件/篡改退出 1 并列出条目 |
+| AC-46 | M10 | M | 启动失败提示 | 制造启动失败后双击 `run-editor.bat` / `run-player.bat`；再以 `--frames` 运行 | 前者弹窗显示退出码与日志目录；后者不弹窗（自动化不阻塞） |
 
 ## 3. 自动化测试清单
 
@@ -169,7 +174,7 @@
 | G7（M7 退出） | AC-17、AC-18、AC-19、AC-29、AC-30 | 打包/文档未定稿 |
 | G8（MVP 完成） | AC-01…AC-30 全部通过（含 AC-21、AC-22、AC-25、AC-28） | 第 8 节路线图项、文档中标注的 MVP 限制 |
 | G9（M9 退出） | AC-31…AC-34 自动化通过（Linux 侧已 PASS）；AC-35 Network 面板 Windows 实测 | 双机联机体验、防火墙配置 |
-| G10（M10 退出 / M11 启动前置） | AC-36…AC-41 全部通过（干净机、无 VC runtime、示例项目、安装卸载、tag CI、portable 数据目录） | 无；G10 未关闭不得启动 M11 |
+| G10（M10 退出 / M11 启动前置） | AC-36…AC-46 全部通过（干净机、无 VC runtime/d3dcompiler、示例项目、安装卸载、tag CI、portable 数据目录、包校验、依赖自动化） | 无；G10 未关闭不得启动 M11 |
 
 ## 7. 缺陷分级与阻断规则
 
@@ -251,3 +256,18 @@ Windows 真机待执行（M9/M10 门禁）：
 - AC-36/37/38：干净 Windows 虚拟机解压 portable zip，双击编辑器并打开 hello_scene；
 - AC-39/41：Inno Setup 安装/卸载与 `--portable` 数据目录；
 - AC-40：推送 `v*` 标签验证 Release workflow 与 GitHub Release 产物。
+
+### 11.1 M10 收尾与依赖自动化（2026-11-30，Linux 侧）
+
+| 项目 | 结果 | 证据 |
+|---|---|---|
+| 着色器构建期预编译 | PASS（脚本级） | 假 `fxc` 生成 4 个 `.cso` 与 `EmbeddedShaderBytecode/Sources.inl`；`EmbeddedShaderBlobs.cpp` 在宏 ON/OFF 下 `g++ -std=c++20 -Wall -Wextra` 语法通过 |
+| 运行时编译开关 | PASS（配置级） | Release 预设默认 `AX_ENABLE_RUNTIME_SHADER_COMPILE=OFF`，`d3dcompiler` 不参与链接；Debug 默认 ON |
+| Linux 交叉校验 | PASS | `RENDER=OFF` 配置构建零警告，ctest 113/113 |
+| 依赖自动检查/安装脚本 | PASS（语法 + 模块冒烟） | 8 个 `.ps1/.psm1` 解析 0 错误；`Get-AxiomDependencyReport`/`-CheckOnly`/CI 拒绝安装/离线缺包分支均按预期报错 |
+| 包完整性校验 | PASS（脚本级） | `verify.ps1` 对合成 manifest 的 PASS/缺文件/篡改分别返回 0/1/1 |
+| Server portable 日志路径 | PASS | `axiom_server --portable --frames 2` 写入 `<exe>/AxiomData/Logs` |
+| AC-42/43/44/45/46 | 待 Windows 验证 | 需 Windows + winget + VS/SDK 实际执行；Linux 无 D3D11/dumpbin |
+
+遗留（不阻断，已记入使用说明 11.1）：`stb` 仍为 `GIT_TAG master`（离线无法取得可锁定 commit）；
+`vcpkg-configuration.json` 由 `bootstrap.ps1` 首次生成，提交锁定需在联网环境完成。

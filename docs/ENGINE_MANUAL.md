@@ -58,6 +58,18 @@ git --version
 
 预期：CMake ≥ 3.28，Ninja ≥ 1.11。
 
+一键检查 / 自动安装（推荐）：
+
+| 命令 | 行为 |
+|---|---|
+| `powershell -File tools\bootstrap.ps1 -CheckOnly` | 只检查并列出缺失项（缺失时退出码 1，不改系统） |
+| `powershell -File tools\bootstrap.ps1 -AutoInstall` | 用 winget 自动安装 Git / CMake / Ninja（优先用户级） |
+| `... -AutoInstall -InstallVsBuildTools` | 额外安装 VS Build Tools + Windows SDK（需管理员，下载数 GB） |
+| `... -Offline -InstallerCache D:\installers` | 离线/内网：只从本地缓存安装，不联网 |
+
+- CI（环境变量 `CI`/`TF_BUILD` 为真）只检查、永不自动安装；
+- Windows SDK 的 `fxc.exe` 用于构建期着色器预编译，缺失时会单独报出（随 VS C++ 工作负载安装）。
+
 > 截图占位：docs/images/install-vs-workloads.png（VS 安装器勾选“使用 C++ 的桌面开发”）
 
 ### 1.3 依赖获取（vcpkg + FetchContent）
@@ -75,11 +87,15 @@ powershell -ExecutionPolicy Bypass -File tools\bootstrap.ps1
 
 脚本会：
 
-1. 检查 `git / cmake / ninja`；
-2. 用 `vswhere` 检查 VS2022 的 C++ 工具链；
+1. 用 `tools/DependencyCheck.psm1` 检查 `git / cmake(≥3.28) / ninja / VS2022 C++ 工作负载 / Windows SDK fxc.exe`；
+   带 `-AutoInstall` 时自动安装缺失的小工具（VS 需再加 `-InstallVsBuildTools`）；
+2. 用 `vswhere` 复核 VS2022 的 C++ 工具链；
 3. 若 `VCPKG_ROOT` 未设置或 `C:\dev\vcpkg` 不存在，则克隆并 bootstrap vcpkg；
 4. 把 `VCPKG_ROOT` 写入当前用户环境变量；
 5. 首次生成 `vcpkg-configuration.json`（写入 vcpkg 当前 commit 作为 baseline）。
+
+只检查不修改系统：`powershell -File tools\bootstrap.ps1 -CheckOnly`。
+离线/内网：`... -Offline -InstallerCache D:\installers`（缓存目录需含对应安装包）。
 
 > 重要：`setx` 写入的环境变量只对**新开的终端**生效；脚本在当前会话也会设置，因此可立即继续构建。
 
@@ -123,6 +139,8 @@ powershell -ExecutionPolicy Bypass -File tools\build.ps1 -Preset windows-x64-deb
 | `-Preset windows-x64-release` | Release 构建（M10 打包/性能测试用，静态 CRT） |
 | `-Clean` | 删除 `out/build/<preset>` 后重新配置 |
 | `-SkipConfigure` | 仅构建（修改源码后加速） |
+| `-AutoInstall` | 缺依赖时委托 `bootstrap.ps1` 自动安装（VS 需 `bootstrap -InstallVsBuildTools`） |
+| `-Offline -InstallerCache <dir>` | 离线安装：只从本地缓存取安装包 |
 
 产物：
 
@@ -227,6 +245,12 @@ powershell -ExecutionPolicy Bypass -File tools\run-sandbox.ps1 -SandboxArgs "--f
 | 首次配置很慢 | 正在编译 SDL3/spdlog/Catch2 | 等待；后续增量与缓存会快很多 |
 | 链接错误 `SDL_Init` 等未解析 | SDL3 目标未链接 | 确认 `cmake/PlatformWindows.cmake` 的 `ax_link_sdl3` 生效，重新配置 |
 | PowerShell 提示禁止运行脚本 | 执行策略 | 在命令前加 `-ExecutionPolicy Bypass` |
+| `缺少依赖: ...`（bootstrap/build） | 工具链不全 | 按提示运行 `bootstrap.ps1 -AutoInstall`；VS/SDK 需 `-InstallVsBuildTools`（管理员） |
+| `未找到 fxc.exe` | 未安装 Windows SDK | VS 安装器勾选 Windows 11 SDK，或 `bootstrap.ps1 -AutoInstall -InstallVsBuildTools` |
+| `未找到 dumpbin.exe`（打包） | 未导入 VS 环境 | 脚本会自动用 vswhere 查找；仍失败时从「x64 Native Tools Command Prompt」运行 |
+| `winget` 不存在 | 精简系统 / Win10 1809 以下 | 安装「应用安装程序」，或按提示手动下载安装包后用 `-Offline -InstallerCache` |
+| `verify.ps1` 报 MISMATCH | 包被修改或解压不完整 | 重新下载 zip 并用 `SHA256SUMS.txt` 校验 |
+| Release 包仍依赖 `d3dcompiler_47.dll` | 运行时编译未关闭 | 以 `AX_ENABLE_RUNTIME_SHADER_COMPILE=OFF` 重新构建（Release 默认关闭） |
 
 ### 2.7 无平台构建（core/math 测试）
 
@@ -242,7 +266,7 @@ ctest --test-dir out/build/core-only --output-on-failure
 
 ### 2.8 打包与分发（M10 / AC-28）
 
-前置：Windows + PowerShell 7（`pwsh`）+ 已安装 Inno Setup 6（仅 `-Installer` 需要）。
+前置：Windows + PowerShell 5.1+（`pwsh` 可选）+ Windows SDK（`fxc.exe`）+ 已安装 Inno Setup 6（仅 `-Installer` 需要）。
 
 ```powershell
 # 主产物：portable zip（发布构建 /MT 静态 CRT）
@@ -250,31 +274,39 @@ pwsh tools\package.ps1 -Preset windows-x64-release
 
 # 可选：符号包 + Inno Setup 安装器
 pwsh tools\package.ps1 -SkipBuild -Symbols -Installer
+
+# 缺依赖时自动安装（Inno 仅在 -Installer 时按需安装）
+pwsh tools\package.ps1 -AutoInstall -Installer
 ```
 
 脚本依次执行：
 
-1. 调用 `tools\build.ps1` 构建 Release（`-SkipBuild` 可跳过）；
-2. 用同一套 CMake/Ninja 预构建示例逻辑模块（`/MT`），产物暂存到
+1. 依赖检查（Package 范围：Git/CMake/Ninja/VS/SDK fxc/vcpkg；`-Installer` 还要求 Inno）；
+2. 调用 `tools\build.ps1` 构建 Release（`-SkipBuild` 可跳过）；
+3. 用同一套 CMake/Ninja 预构建示例逻辑模块（`/MT`），产物暂存到
    `<project>/Library/Modules/<module>_packaged.dll`；
-3. `cmake --install` 安装到 `dist/axiom-mvp-<version>/`，并复制运行时 DLL；
-4. 用 `dumpbin /dependents` 检查可执行文件，禁止依赖 `VCRUNTIME/MSVCP/ucrtbased/api-ms-win-crt`；
-5. 收集 `_deps`/vcpkg 的许可证到 `licenses/<name>/LICENSE.txt`；
-6. 压缩为 `dist/axiom-mvp-<version>-portable.zip`，生成 `dist/SHA256SUMS.txt`。
+4. `cmake --install` 安装到 `dist/axiom-mvp-<version>/`，并复制运行时 DLL；
+5. 用 `dumpbin /dependents` 检查可执行文件：禁止 `VCRUNTIME/MSVCP/ucrtbased/api-ms-win-crt`，
+   同时禁止 `d3dcompiler`（找不到 dumpbin 直接失败，不再跳过）；
+6. 收集 `_deps`/vcpkg 的许可证到 `licenses/<name>/LICENSE.txt`；
+7. 生成 `manifest.json`（每个文件的 SHA256），压缩为 `dist/axiom-mvp-<version>-portable.zip`，
+   并生成 `dist/SHA256SUMS.txt`。
 
 包内布局：
 
 ```
 axiom-mvp-0.1.0/
   axiom_editor.exe  axiom_player.exe  axiom_server.exe  axiom.png
+  run-editor.bat  run-player.bat  verify.ps1  manifest.json
   README.md  THIRD_PARTY_NOTICES.md  ENGINE_MANUAL.md
   licenses/
   samples/hello_scene/     # 含 Library/Modules 预构建模块
   samples/minimal/
 ```
 
-解压到未安装 Visual Studio / CMake / vcpkg 的机器后，直接双击 `axiom_editor.exe`
-或运行 `axiom_player.exe --project samples\hello_scene\hello_scene.axproj` 即可。
+解压到未安装 Visual Studio / CMake / vcpkg 的机器后，双击 `run-editor.bat`
+（或直接 `axiom_editor.exe`）；启动失败时脚本会保留窗口并提示日志路径。
+首次可运行 `verify.ps1` 校验包完整性（逐文件比对 `manifest.json` 的 SHA256）。
 完整发布流程、数据目录与干净机验证见第 13 章。
 
 ### 2.9 独立 Player（M8 / AC-01）
@@ -757,7 +789,8 @@ out/                      构建产物（gitignore）
 
 | 现象 | 可能原因 | 处理 |
 |---|---|---|
-| 双击提示缺少 `MSVCP140.dll`/`VCRUNTIME140.dll` | 误用了 Debug 包或非静态 CRT 构建 | 使用 `windows-x64-release` + `AX_STATIC_CRT=ON` + `x64-windows-static` 重新打包；`package.ps1` 会做 dumpbin 检查 |
+| 双击提示缺少 `MSVCP140.dll`/`VCRUNTIME140.dll` | 误用了 Debug 包或非静态 CRT 构建 | 使用 `windows-x64-release` + `AX_STATIC_CRT=ON` + `x64-windows-static` 重新打包；`package.ps1` 会做 dumpbin 检查（找不到 dumpbin 直接失败） |
+| 启动后弹窗“Axiom 编辑器启动失败” | D3D11/日志初始化失败 | 按弹窗中的日志目录查看 `editor-*.log`；`--frames` 自动化运行不会弹窗 |
 | 提示 `0xc000007b`（无法启动） | 混入了 32 位 DLL | 清空安装目录后重新解压；确认只使用 x64 包 |
 | 缺少 `SDL3.dll` 等第三方 DLL | 非静态 triplet 构建 | Release 包应由 `x64-windows-static` 生成；若仍提示，把 `out/build/<preset>/bin` 中的 DLL 复制到安装目录 |
 | 示例项目打不开 | 解压不完整或被杀毒软件拦截 | 校验 `SHA256SUMS.txt`；重新解压；将安装目录加入杀毒白名单 |
@@ -784,6 +817,8 @@ out/                      构建产物（gitignore）
 - **M9 网络**：仅权威服务器 Transform 复制；无客户端预测/回滚、无组件/场景结构复制、无 NAT 穿透、无加密（TLS）、无反作弊、无 MMO 分区分服；默认最多 8 个客户端；物理不承诺跨平台确定性。
 - **M9 传输**：MVP 固定 ENet；`INetTransport` 已抽象，替换 GameNetworkingSockets 需自行实现该接口并重新编译。
 - **M10 发布**：portable zip 为主产物；Inno Setup 安装器需本机安装 Inno Setup 6；符号包需显式 `-Symbols`；`licenses/` 由脚本尽力收集，正式发布前需人工复核。
+- **M10 依赖自动化**：自动安装依赖需要 `winget` 可用；VS Build Tools 必须显式 `-InstallVsBuildTools` 且需管理员；`-Offline` 只支持缓存目录中的固定安装包命名。
+- **M10 依赖锁定**：`stb` 仍通过 FetchContent `GIT_TAG master` 获取（离线环境无法取得可锁定 commit），联网后应按 `docs/03-dependencies.md` 第 7 节锁定；`vcpkg-configuration.json` 由 `bootstrap.ps1` 首次生成。
 - **Windows 真机待验证**：D3D11 编辑器内的 Gizmo、PIE 渲染、物理调试线、真实音频设备、DLL 热重载、AC-25 性能、M9 双机联机/Network 面板、M10 干净机解压运行与安装器需在 Windows 上实测；Linux 侧仅完成双配置构建与自动化测试。
 
 ### 11.2 路线图
@@ -964,7 +999,10 @@ ctest --test-dir out\build\windows-x64-release -R "Net:" --output-on-failure
 
 - 预设 `windows-x64-release`：`VCPKG_TARGET_TRIPLET=x64-windows-static` + `AX_STATIC_CRT=ON`；
 - MSVC 运行库静态链接（`/MT`），第三方库尽量使用 vcpkg 静态 triplet；
-- 着色器以 `EmbeddedShaders.h` 内置，图标/版本信息资源（`assets/icon/axiom.rc`）编入 exe；
+- 着色器由构建期 `fxc` 预编译为 DXBC 并内嵌（`cmake/EmbedShaders.cmake`），
+  源码保留在 `engine/render_d3d11/src/shaders/*.hlsl`；Release 默认
+  `AX_ENABLE_RUNTIME_SHADER_COMPILE=OFF`，因此不链接 `d3dcompiler`、发布包无需 `d3dcompiler_47.dll`；
+  Debug 默认 ON，可在着色器编译失败时给出 HLSL 行号；图标/版本信息资源（`assets/icon/axiom.rc`）编入 exe；
 - Debug 预设仍为 `/MDd` + `x64-windows-static-md`，**不得用于发布**。
 
 ```powershell
@@ -989,6 +1027,9 @@ pwsh tools\package.ps1 -SkipBuild -Symbols -Installer
 | `dist/axiom-mvp-<ver>-symbols.zip` | 可选：编辑器/Player/Server/示例模块 PDB |
 | `dist/axiom-mvp-<ver>-setup.exe` | 可选：Inno Setup 安装器 |
 | `dist/SHA256SUMS.txt` | 上述产物的 SHA256 |
+| 包内 `manifest.json` | 每个文件的 SHA256，供 `verify.ps1` 校验 |
+| 包内 `run-editor.bat` / `run-player.bat` | 双击启动；失败时保留窗口并显示日志路径 |
+| 包内 `verify.ps1` | `powershell -ExecutionPolicy Bypass -File verify.ps1` 逐文件校验 |
 | `licenses/` | 第三方许可证原文（随包分发） |
 
 发布 CI：推送 `v*` 标签（或手动 `workflow_dispatch`）触发
@@ -1013,18 +1054,20 @@ pwsh tools\package.ps1 -SkipBuild -Symbols -Installer
 
 1. 复制 `axiom-mvp-<ver>-portable.zip`，用 `certutil -hashfile <zip> SHA256`
    与 `SHA256SUMS.txt` 比对；
-2. 解压到任意目录，双击 `axiom_editor.exe`：应直接出现窗口，无缺失 DLL/VC runtime 弹窗；
-3. File → Open Project 打开 `samples\hello_scene\hello_scene.axproj`，Play 运行；
-4. 运行 `axiom_player.exe --project samples\hello_scene\hello_scene.axproj --frames 200`
+2. 解压到任意目录，运行 `powershell -ExecutionPolicy Bypass -File verify.ps1`（应输出 PASS）；
+3. 双击 `run-editor.bat`（或 `axiom_editor.exe`）：应直接出现窗口，无缺失 DLL/VC runtime 弹窗；
+4. File → Open Project 打开 `samples\hello_scene\hello_scene.axproj`，Play 运行；
+5. 运行 `run-player.bat --project samples\hello_scene\hello_scene.axproj --frames 200`
    与 `axiom_server.exe --scene samples\hello_scene\scenes\main.axscene.json --frames 60`；
-5. 确认 `%LOCALAPPDATA%\Axiom` 生成；再用 `--portable` 启动，确认写入 exe 旁 `AxiomData/`；
-6. 若生成安装器，执行安装 → 启动 → 卸载：安装目录被删除，`%LOCALAPPDATA%\Axiom` 保留；
-7. 记录构建预设、commit、Windows 版本、截图与日志，回填 `docs/04-acceptance.md`。
+6. 确认 `%LOCALAPPDATA%\Axiom` 生成；再用 `--portable` 启动，确认写入 exe 旁 `AxiomData/`；
+7. 若生成安装器，执行安装 → 启动 → 卸载：安装目录被删除，`%LOCALAPPDATA%\Axiom` 保留；
+8. 记录构建预设、commit、Windows 版本、截图与日志，回填 `docs/04-acceptance.md`。
 
 ### 13.5 发布前检查清单
 
-- [ ] `dumpbin /dependents` 无 `VCRUNTIME/MSVCP/ucrtbased/api-ms-win-crt`；
+- [ ] `dumpbin /dependents` 无 `VCRUNTIME/MSVCP/ucrtbased/api-ms-win-crt`，也无 `d3dcompiler`；
 - [ ] 三个 exe 均存在，示例项目含预构建模块；
+- [ ] `manifest.json` 与 `verify.ps1` 随包，校验输出 PASS；
 - [ ] `licenses/` 覆盖实际链接的第三方库（含 ENet）；
 - [ ] `SHA256SUMS.txt` 与实际产物一致；
 - [ ] 干净机按 13.4 走通；

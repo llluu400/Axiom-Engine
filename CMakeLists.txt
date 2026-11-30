@@ -69,6 +69,16 @@ option(AX_JOLT_FETCHCONTENT "Fetch Jolt via FetchContent instead of vcpkg" ${_ax
 option(AX_BUILD_TESTS "Build unit/integration tests" ON)
 option(AX_WARNINGS_AS_ERRORS "Treat warnings as errors for Axiom targets" ON)
 
+# 运行时着色器编译（D3DCompile）默认仅 Debug 开启；Release 使用构建期 fxc 预编译 DXBC。
+if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+    set(_ax_runtime_shader_default ON)
+else()
+    set(_ax_runtime_shader_default OFF)
+endif()
+option(AX_ENABLE_RUNTIME_SHADER_COMPILE
+       "Allow runtime HLSL compilation via D3DCompile (requires d3dcompiler_47.dll)"
+       ${_ax_runtime_shader_default})
+
 # 逻辑模块宿主依赖平台层的动态库加载；无平台构建时关闭并提示。
 if(AX_ENABLE_LOGIC AND NOT AX_ENABLE_PLATFORM)
     message(STATUS "AX_ENABLE_LOGIC 需要平台层，已在此配置关闭")
@@ -154,4 +164,6 @@ message(STATUS "Axiom: platform=${AX_ENABLE_PLATFORM} render=${AX_ENABLE_RENDER}
                "physics=${AX_ENABLE_PHYSICS} audio=${AX_ENABLE_AUDIO} logic=${AX_ENABLE_LOGIC} "
                "net=${AX_ENABLE_NET} "
                "tests=${AX_BUILD_TESTS} "
-               "warnings_as_errors=${AX_WARNINGS_AS_ERRORS} build=${CMAKE_BUILD_TYPE}")
+               "warnings_as_errors=${AX_WARNINGS_AS_ERRORS} "
+               "runtime_shader_compile=${AX_ENABLE_RUNTIME_SHADER_COMPILE} "
+               "build=${CMAKE_BUILD_TYPE}")

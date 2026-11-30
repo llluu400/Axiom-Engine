@@ -171,14 +171,16 @@ int main(int argc, char** argv) {
     // -----------------------------------------------------------
     ax::render::PipelineDesc pipelineDesc;
     pipelineDesc.debugName = "BlinnPhong";
-    pipelineDesc.vertexShader.source       = ax::render_d3d11::shaders::kBlinnPhongVS;
+    pipelineDesc.vertexShader.source       = ax::render_d3d11::shaders::BlinnPhongVSSource();
     pipelineDesc.vertexShader.entryPoint   = "VS_main";
     pipelineDesc.vertexShader.targetProfile = "vs_5_0";
     pipelineDesc.vertexShader.debugName    = "BlinnPhong_VS";
-    pipelineDesc.pixelShader.source        = ax::render_d3d11::shaders::kBlinnPhongPS;
+    pipelineDesc.vertexShader.bytecode     = ax::render_d3d11::shaders::BlinnPhongVS();
+    pipelineDesc.pixelShader.source        = ax::render_d3d11::shaders::BlinnPhongPSSource();
     pipelineDesc.pixelShader.entryPoint    = "PS_main";
     pipelineDesc.pixelShader.targetProfile = "ps_5_0";
     pipelineDesc.pixelShader.debugName     = "BlinnPhong_PS";
+    pipelineDesc.pixelShader.bytecode      = ax::render_d3d11::shaders::BlinnPhongPS();
     pipelineDesc.topology = ax::render::PrimitiveTopology::TriangleList;
 
     auto pipelineResult = device->CreatePipeline(pipelineDesc);

@@ -83,3 +83,4 @@
 | 2026-11-08 | v0.4 | M2–M8 代码与文档交付：渲染/场景/资源/编辑器/PIE/物理/音频/逻辑模块/Player/示例项目/打包；Linux 双配置 112/108 测试通过，Windows 真机验收待执行 |
 | 2026-11-14 | v0.5 | M9/M10 代码与文档交付：ENet 网络层/权威 Transform 复制/AxiomServer/Network 面板；静态 CRT/portable zip/SHA256/符号包/Inno 安装器/tag CI；Linux 双配置 117/113 通过（含 5 个网络用例），使用说明新增第 12/13 章与故障排查 |
 | 2026-11-21 | v0.6 | 复核 M1–M10：Linux 双配置 117/113 通过；M10 干净 Windows 真机验收未完成，G10 未关闭。登记 M11–M19 路线图（`05-roadmap.md`），明确“一次一个里程碑、规格先确认、不自动进入下一阶段” |
+| 2026-11-30 | v0.7 | M10 收尾：着色器构建期 `fxc` 预编译（Release 不依赖 d3dcompiler）；依赖检查/自动安装模块（`bootstrap -AutoInstall/-CheckOnly/-Offline`）；dumpbin 硬门禁；包内 `manifest.json` + `verify.ps1` + 启动脚本；Server portable 日志统一到 `AxiomData/Logs`；新增 AC-42…AC-46。Linux：RENDER=OFF 113/113；Windows 真机项待验 |

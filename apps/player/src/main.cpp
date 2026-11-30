@@ -7,6 +7,7 @@
 #include "ax/editor_core/PieController.h"
 #include "ax/editor_core/Project.h"
 #include "ax/editor_core/SceneDraw.h"
+#include "ax/platform/FatalError.h"
 #include "ax/platform/Input.h"
 #include "ax/platform/Platform.h"
 #include "ax/platform/Window.h"
@@ -159,7 +160,7 @@ void WriteStats(float fps, float p95Ms, const ax::render::SceneRenderer::Stats& 
 
 } // namespace
 
-int main(int argc, char** argv) {
+static int RunPlayer(int argc, char** argv) {
     PlayerOptions options;
 
     for (int i = 1; i < argc; ++i) {
@@ -317,8 +318,10 @@ int main(int argc, char** argv) {
     ax::editor::GpuResourceCache cache;
     cache.SetAssetDatabase(&assetDb);
     const ax::editor::PipelineSources pipelineSources{
-        ax::render_d3d11::shaders::kBlinnPhongVS,
-        ax::render_d3d11::shaders::kBlinnPhongPS,
+        {ax::render_d3d11::shaders::BlinnPhongVSSource(), "VS_main",
+         ax::render_d3d11::shaders::BlinnPhongVS()},
+        {ax::render_d3d11::shaders::BlinnPhongPSSource(), "PS_main",
+         ax::render_d3d11::shaders::BlinnPhongPS()},
         {},   // Player 不需要选中描边管线
         {},
     };
@@ -503,4 +506,22 @@ int main(int argc, char** argv) {
     ax::Log::Flush();
     ax::Log::Shutdown();
     return 0;
+}
+
+// A4：启动失败时给出可读提示（自动化 --frames/--duration 跳过，避免阻塞 CI）。
+int main(int argc, char** argv) {
+    bool automated = false;
+    for (int i = 1; i < argc; ++i) {
+        const std::string_view arg = argv[i];
+        if (arg == "--frames" || arg == "--duration") { automated = true; break; }
+    }
+
+    const int exitCode = RunPlayer(argc, argv);
+    if (exitCode != 0 && !automated) {
+        std::string message = "Axiom Player 启动失败（退出码 " + std::to_string(exitCode) +
+                              "）。\n\n日志目录:\n" + ax::editor::paths::LogsDirectory() +
+                              "\n\n请查看日志或将日志目录一并反馈。";
+        ax::ShowFatalError("Axiom Player", message);
+    }
+    return exitCode;
 }

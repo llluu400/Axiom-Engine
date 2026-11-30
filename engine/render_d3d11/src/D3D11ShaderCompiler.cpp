@@ -1,7 +1,7 @@
 #include "ax/core/Log.h"
-#include "ax/core/Path.h"
 #include "ax/render_d3d11/D3D11ShaderCompiler.h"
 
+#if defined(AX_ENABLE_RUNTIME_SHADER_COMPILE) && AX_ENABLE_RUNTIME_SHADER_COMPILE
 #include <d3dcompiler.h>
 #include <windows.h>
 
@@ -12,8 +12,11 @@
 #include <vector>
 
 namespace fs = std::filesystem;
+#endif
 
 namespace ax::render_d3d11 {
+
+#if defined(AX_ENABLE_RUNTIME_SHADER_COMPILE) && AX_ENABLE_RUNTIME_SHADER_COMPILE
 
 namespace {
 
@@ -123,5 +126,21 @@ Result<ShaderBytecode> CompileShader(
 
     return bc;
 }
+
+#else // AX_ENABLE_RUNTIME_SHADER_COMPILE == OFF
+
+// 构建期已禁用运行时编译：预编译 DXBC 应通过 ShaderDesc::bytecode 提供。
+Result<ShaderBytecode> CompileShader(
+    std::string_view /*hlslSource*/,
+    std::string_view /*entryPoint*/,
+    std::string_view /*targetProfile*/,
+    bool             /*debugBuild*/,
+    std::string_view /*cacheDir*/) {
+    return ax::MakeError(ax::ErrorCode::GpuError,
+        "runtime shader compilation disabled at build time "
+        "(AX_ENABLE_RUNTIME_SHADER_COMPILE=OFF)");
+}
+
+#endif
 
 } // namespace ax::render_d3d11

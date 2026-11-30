@@ -144,6 +144,10 @@
 - 升级走独立 PR：必须跑全量测试 + 手动验收 AC-05/AC-13/AC-17/AC-19（渲染/资源/物理/热重载是回归热点）。
 - ImGui docking 分支升级需要人工比对 `imgui_impl_sdl3` / `imgui_impl_dx11` 变更；升级记录写入本文附录（M1 起）。
 - 不允许 `GIT_TAG master/main` 或 `vcpkg` 无 baseline。
+  - 例外（已知，待联网修复）：`stb` 目前仍为 `GIT_TAG master`；离线环境无法获取可锁定的 commit，
+    联网后应立即改为固定 commit 并回填本表。
+- 着色器工具链：构建期使用 Windows SDK 的 `fxc.exe`（VS C++ 工作负载自带）；
+  Release 默认关闭运行时编译（`AX_ENABLE_RUNTIME_SHADER_COMPILE=OFF`），因此发布包不依赖 `d3dcompiler_47.dll`。
 
 ## 8. 决策状态（2026-11-04 已确认）
 

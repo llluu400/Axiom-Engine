@@ -605,21 +605,37 @@ ax::Result<ax::render::PipelineHandle> D3D11RenderDevice::CreatePipeline(
     state->topology = ToD3DTopology(desc.topology);
 
     // -----------------------------------------------------------
-    // 1. 编译 vertex shader
+    // 1. vertex shader：优先使用预编译 DXBC，缺失时回退运行时编译
     // -----------------------------------------------------------
-    auto vsBytecode = CompileShader(
-        desc.vertexShader.source,
-        desc.vertexShader.entryPoint,
-        desc.vertexShader.targetProfile.empty() ? "vs_5_0" : desc.vertexShader.targetProfile,
-        debugLayerEnabled_,
-        shaderCacheDir_);
-
-    if (!vsBytecode) {
-        return ax::MakeError(ax::ErrorCode::GpuError,
-            fmt::format("VS compile failed: {}", vsBytecode.error().message),
-            desc.vertexShader.debugName.empty() ? "VertexShader" : desc.vertexShader.debugName);
+    if (!desc.vertexShader.bytecode.Empty()) {
+        const auto& blob = desc.vertexShader.bytecode;
+        const auto* begin = static_cast<const std::uint8_t*>(blob.data);
+        state->vsBytecode.assign(begin, begin + blob.size);
+    } else {
+        if (desc.vertexShader.source.empty()) {
+            return ax::MakeError(ax::ErrorCode::GpuError,
+                fmt::format("vertex shader '{}' has no bytecode or source; "
+                            "provide ShaderDesc::bytecode (precompiled DXBC) "
+                            "or enable AX_ENABLE_RUNTIME_SHADER_COMPILE",
+                            desc.vertexShader.debugName.empty() ? "VertexShader"
+                                                                : desc.vertexShader.debugName),
+                "VertexShader");
+        }
+        auto vsBytecode = CompileShader(
+            desc.vertexShader.source,
+            desc.vertexShader.entryPoint,
+            desc.vertexShader.targetProfile.empty() ? "vs_5_0"
+                                                   : desc.vertexShader.targetProfile,
+            debugLayerEnabled_,
+            shaderCacheDir_);
+        if (!vsBytecode) {
+            return ax::MakeError(ax::ErrorCode::GpuError,
+                fmt::format("VS compile failed: {}", vsBytecode.error().message),
+                desc.vertexShader.debugName.empty() ? "VertexShader"
+                                                    : desc.vertexShader.debugName);
+        }
+        state->vsBytecode = std::move(vsBytecode.value().data);
     }
-    state->vsBytecode = std::move(vsBytecode.value().data);
 
     HRESULT hr = device_->CreateVertexShader(
         state->vsBytecode.data(), state->vsBytecode.size(),
@@ -631,24 +647,35 @@ ax::Result<ax::render::PipelineHandle> D3D11RenderDevice::CreatePipeline(
     }
 
     // -----------------------------------------------------------
-    // 2. 编译 pixel shader
+    // 2. pixel shader：仅当 source 或 bytecode 任一非空才创建
     // -----------------------------------------------------------
-    if (!desc.pixelShader.source.empty()) {
-        auto psBytecode = CompileShader(
-            desc.pixelShader.source,
-            desc.pixelShader.entryPoint,
-            desc.pixelShader.targetProfile.empty() ? "ps_5_0" : desc.pixelShader.targetProfile,
-            debugLayerEnabled_,
-            shaderCacheDir_);
-
-        if (!psBytecode) {
-            return ax::MakeError(ax::ErrorCode::GpuError,
-                fmt::format("PS compile failed: {}", psBytecode.error().message),
-                desc.pixelShader.debugName.empty() ? "PixelShader" : desc.pixelShader.debugName);
+    const bool hasPixelShader =
+        !desc.pixelShader.source.empty() || !desc.pixelShader.bytecode.Empty();
+    if (hasPixelShader) {
+        std::vector<std::uint8_t> psBytecode;
+        if (!desc.pixelShader.bytecode.Empty()) {
+            const auto& blob = desc.pixelShader.bytecode;
+            const auto* begin = static_cast<const std::uint8_t*>(blob.data);
+            psBytecode.assign(begin, begin + blob.size);
+        } else {
+            auto compiled = CompileShader(
+                desc.pixelShader.source,
+                desc.pixelShader.entryPoint,
+                desc.pixelShader.targetProfile.empty() ? "ps_5_0"
+                                                       : desc.pixelShader.targetProfile,
+                debugLayerEnabled_,
+                shaderCacheDir_);
+            if (!compiled) {
+                return ax::MakeError(ax::ErrorCode::GpuError,
+                    fmt::format("PS compile failed: {}", compiled.error().message),
+                    desc.pixelShader.debugName.empty() ? "PixelShader"
+                                                       : desc.pixelShader.debugName);
+            }
+            psBytecode = std::move(compiled.value().data);
         }
 
         hr = device_->CreatePixelShader(
-            psBytecode.value().data(), psBytecode.value().size(),
+            psBytecode.data(), psBytecode.size(),
             nullptr, &state->ps);
         if (FAILED(hr)) {
             return ax::MakeError(ax::ErrorCode::GpuError,

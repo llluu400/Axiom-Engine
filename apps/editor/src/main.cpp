@@ -3,6 +3,7 @@
 #include "ax/core/Log.h"
 #include "ax/core/Path.h"
 #include "ax/editor_core/Project.h"
+#include "ax/platform/FatalError.h"
 #include "ax/platform/Platform.h"
 
 #include <cstdio>
@@ -92,10 +93,18 @@ int main(int argc, char** argv) {
 
     AX_LOG_INFO("editor", "Axiom editor starting (M4)");
 
+    const bool automatedRun = options.maxFrames > 0;
     int exitCode = 0;
     {
         ax::editor::EditorApp app(std::move(options));
         exitCode = app.Run();
+    }
+
+    if (exitCode != 0 && !automatedRun) {
+        std::string message = "Axiom 编辑器启动失败（退出码 " + std::to_string(exitCode) +
+                              "）。\n\n日志目录:\n" + ax::editor::paths::LogsDirectory() +
+                              "\n\n请查看日志或将日志目录一并反馈。";
+        ax::ShowFatalError("Axiom Editor", message);
     }
 
     ax::Log::Flush();

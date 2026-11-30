@@ -77,14 +77,27 @@ bool GpuResourceCache::Initialize(ax::render::IRenderDevice& device,
     renderDevice = &device;
     ax::render::PipelineDesc desc;
     desc.debugName = "BlinnPhong";
-    desc.vertexShader.source        = std::string(sources.blinnPhongVS);
-    desc.vertexShader.entryPoint    = "VS_main";
+
+    // 顶点着色器：源码仅在非空时赋值，字节码直接透传。
+    if (!sources.blinnPhongVS.source.empty()) {
+        desc.vertexShader.source = std::string(sources.blinnPhongVS.source);
+    }
+    desc.vertexShader.bytecode      = sources.blinnPhongVS.bytecode;
+    desc.vertexShader.entryPoint    = sources.blinnPhongVS.entryPoint.empty()
+                                      ? std::string("VS_main")
+                                      : std::string(sources.blinnPhongVS.entryPoint);
     desc.vertexShader.targetProfile = "vs_5_0";
     desc.vertexShader.debugName     = "BlinnPhong_VS";
-    desc.pixelShader.source         = std::string(sources.blinnPhongPS);
-    desc.pixelShader.entryPoint     = "PS_main";
-    desc.pixelShader.targetProfile  = "ps_5_0";
-    desc.pixelShader.debugName      = "BlinnPhong_PS";
+
+    if (!sources.blinnPhongPS.source.empty()) {
+        desc.pixelShader.source = std::string(sources.blinnPhongPS.source);
+    }
+    desc.pixelShader.bytecode      = sources.blinnPhongPS.bytecode;
+    desc.pixelShader.entryPoint    = sources.blinnPhongPS.entryPoint.empty()
+                                     ? std::string("PS_main")
+                                     : std::string(sources.blinnPhongPS.entryPoint);
+    desc.pixelShader.targetProfile = "ps_5_0";
+    desc.pixelShader.debugName     = "BlinnPhong_PS";
     desc.topology = ax::render::PrimitiveTopology::TriangleList;
 
     auto pipelineResult = device.CreatePipeline(desc);
@@ -95,20 +108,31 @@ bool GpuResourceCache::Initialize(ax::render::IRenderDevice& device,
     pipeline = pipelineResult.value();
 
     // 选中描边管线：扩张法只画背面，深度写关闭，主渲染不受影响。
-    // Player 不传描边着色器（outlineVS/PS 为空），直接跳过。
-    if (!sources.outlineVS.empty() && !sources.outlinePS.empty()) {
+    // Player 不传描边着色器（outlineVS/PS 均 Empty），直接跳过。
+    if (!sources.outlineVS.Empty() && !sources.outlinePS.Empty()) {
         ax::render::PipelineDesc outlineDesc;
-        outlineDesc.debugName                = "SelectionOutline";
-        outlineDesc.vertexShader.source      = std::string(sources.outlineVS);
-        outlineDesc.vertexShader.entryPoint  = "VS_main";
+        outlineDesc.debugName = "SelectionOutline";
+        if (!sources.outlineVS.source.empty()) {
+            outlineDesc.vertexShader.source = std::string(sources.outlineVS.source);
+        }
+        outlineDesc.vertexShader.bytecode      = sources.outlineVS.bytecode;
+        outlineDesc.vertexShader.entryPoint    = sources.outlineVS.entryPoint.empty()
+                                                 ? std::string("VS_main")
+                                                 : std::string(sources.outlineVS.entryPoint);
         outlineDesc.vertexShader.targetProfile = "vs_5_0";
-        outlineDesc.vertexShader.debugName   = "Outline_VS";
-        outlineDesc.pixelShader.source       = std::string(sources.outlinePS);
-        outlineDesc.pixelShader.entryPoint   = "PS_main";
+        outlineDesc.vertexShader.debugName     = "Outline_VS";
+
+        if (!sources.outlinePS.source.empty()) {
+            outlineDesc.pixelShader.source = std::string(sources.outlinePS.source);
+        }
+        outlineDesc.pixelShader.bytecode      = sources.outlinePS.bytecode;
+        outlineDesc.pixelShader.entryPoint    = sources.outlinePS.entryPoint.empty()
+                                                ? std::string("PS_main")
+                                                : std::string(sources.outlinePS.entryPoint);
         outlineDesc.pixelShader.targetProfile = "ps_5_0";
-        outlineDesc.pixelShader.debugName    = "Outline_PS";
-        outlineDesc.topology                 = ax::render::PrimitiveTopology::TriangleList;
-        outlineDesc.rasterizer.cullMode      = ax::render::CullMode::Front;
+        outlineDesc.pixelShader.debugName     = "Outline_PS";
+        outlineDesc.topology                  = ax::render::PrimitiveTopology::TriangleList;
+        outlineDesc.rasterizer.cullMode       = ax::render::CullMode::Front;
         outlineDesc.depthStencil.depthWriteEnable = false;
         outlineDesc.depthStencil.depthCompare     = ax::render::DepthCompare::LessEqual;
 

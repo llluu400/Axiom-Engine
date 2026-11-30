@@ -3,6 +3,7 @@
 #include "ax/core/Types.h"
 #include "ax/math/Math.h"
 #include "ax/render/Handles.h"
+#include "ax/render/ShaderBlob.h"
 
 #include <array>
 #include <cstddef>
@@ -123,9 +124,10 @@ struct RasterizerDesc {
 };
 
 // Shader 描述：后端从预编译字节码或 HLSL 源码（带 include 目录）加载。
-// MVP 用 HLSL 源码 + D3DCompile，运行时首次编译并缓存字节码到磁盘。
+// 构建期由 fxc 预编译为 DXBC 内嵌；运行时编译仅作 Debug 可选回退。
 struct ShaderDesc {
-    std::string source;           // HLSL 源码字符串（MVP）
+    std::string source;           // HLSL 源码字符串（运行时编译回退用）
+    ShaderBlobView bytecode{};    // 预编译 DXBC；为空时按 source 运行期编译
     std::string entryPoint;       // "main"
     std::string targetProfile;   // "vs_5_0" / "ps_5_0"
     std::string debugName;
