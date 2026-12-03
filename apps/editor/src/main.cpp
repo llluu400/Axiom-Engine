@@ -3,6 +3,7 @@
 #include "stringra/core/Log.h"
 #include "stringra/core/Path.h"
 #include "stringra/editor_core/Project.h"
+#include "stringra/platform/FatalError.h"
 #include "stringra/platform/Platform.h"
 
 #include <cstdio>
@@ -92,6 +93,9 @@ int main(int argc, char** argv) {
 
     STRINGRA_LOG_INFO("editor", "Stringra editor starting (M4)");
 
+    // --frames 为自动化运行，不应弹窗阻塞 CI。
+    const int maxFrames = options.maxFrames;
+
     int exitCode = 0;
     {
         stringra::editor::EditorApp app(std::move(options));
@@ -99,6 +103,12 @@ int main(int argc, char** argv) {
     }
 
     stringra::Log::Flush();
+    if (exitCode != 0 && maxFrames == 0) {
+        stringra::ShowFatalError(
+            "Stringra Editor",
+            "Editor exited with code " + std::to_string(exitCode) +
+                ".\nLogs: " + stringra::editor::paths::LogsDirectory());
+    }
     stringra::Log::Shutdown();
     return exitCode;
 }

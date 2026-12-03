@@ -13,5 +13,10 @@ target_include_directories(stringra_platform PUBLIC
 target_link_libraries(stringra_platform PUBLIC stringra_core)
 stringra_link_sdl3(stringra_platform)
 
+# FatalError.h 的 MessageBoxW 需要 user32。
+if(WIN32)
+    target_link_libraries(stringra_platform PUBLIC user32)
+endif()
+
 stringra_apply_warnings(stringra_platform)
 stringra_apply_platform_definitions(stringra_platform)

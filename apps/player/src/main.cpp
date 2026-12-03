@@ -7,6 +7,7 @@
 #include "stringra/editor_core/PieController.h"
 #include "stringra/editor_core/Project.h"
 #include "stringra/editor_core/SceneDraw.h"
+#include "stringra/platform/FatalError.h"
 #include "stringra/platform/Input.h"
 #include "stringra/platform/Platform.h"
 #include "stringra/platform/Window.h"
@@ -159,7 +160,7 @@ void WriteStats(float fps, float p95Ms, const stringra::render::SceneRenderer::S
 
 } // namespace
 
-int main(int argc, char** argv) {
+static int RunPlayer(int argc, char** argv) {
     PlayerOptions options;
 
     for (int i = 1; i < argc; ++i) {
@@ -317,8 +318,10 @@ int main(int argc, char** argv) {
     stringra::editor::GpuResourceCache cache;
     cache.SetAssetDatabase(&assetDb);
     const stringra::editor::PipelineSources pipelineSources{
-        stringra::render_d3d11::shaders::kBlinnPhongVS,
-        stringra::render_d3d11::shaders::kBlinnPhongPS,
+        {stringra::render_d3d11::shaders::BlinnPhongVSSource(), "VS_main",
+         stringra::render_d3d11::shaders::BlinnPhongVS()},
+        {stringra::render_d3d11::shaders::BlinnPhongPSSource(), "PS_main",
+         stringra::render_d3d11::shaders::BlinnPhongPS()},
         {},   // Player 不需要选中描边管线
         {},
     };
@@ -503,4 +506,28 @@ int main(int argc, char** argv) {
     stringra::Log::Flush();
     stringra::Log::Shutdown();
     return 0;
+}
+
+int main(int argc, char** argv) {
+    const int exitCode = RunPlayer(argc, argv);
+
+    // 自动化运行（--frames/--duration）失败时不弹窗，避免阻塞 CI。
+    bool automated = false;
+    for (int i = 1; i < argc; ++i) {
+        const std::string_view arg = argv[i];
+        if (arg == "--frames" || arg == "--duration" ||
+            arg.rfind("--frames=", 0) == 0 || arg.rfind("--duration=", 0) == 0) {
+            automated = true;
+            break;
+        }
+    }
+
+    if (exitCode != 0 && !automated) {
+        stringra::ShowFatalError(
+            "Stringra Player",
+            "Player exited with code " + std::to_string(exitCode) +
+                ".\nLogs: " + stringra::editor::paths::LogsDirectory());
+    }
+    stringra::Log::Flush();
+    return exitCode;
 }

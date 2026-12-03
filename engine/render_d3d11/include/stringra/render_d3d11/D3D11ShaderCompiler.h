@@ -1,15 +1,22 @@
 #pragma once
 
-#include <d3dcompiler.h>
+#include "stringra/core/Result.h"
 
+#include <cstdint>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
+
+#if defined(STRINGRA_ENABLE_RUNTIME_SHADER_COMPILE) && STRINGRA_ENABLE_RUNTIME_SHADER_COMPILE
+#include <d3dcompiler.h>
+#endif
 
 namespace stringra::render_d3d11 {
 
 // 用 D3DCompile 编译 HLSL 源码，返回字节码 blob。
 // 首次编译后落盘到 cacheDir，后续从磁盘加载（避免每帧编译）。
+// 仅在 STRINGRA_ENABLE_RUNTIME_SHADER_COMPILE=ON 的构建中可用。
 struct ShaderBytecode {
     std::vector<std::uint8_t> data;
 

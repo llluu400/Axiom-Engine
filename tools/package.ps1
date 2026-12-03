@@ -5,10 +5,11 @@ CMake install 暂存 → 收集第三方许可证 → portable zip →
 SHA256SUMS.txt（可选符号包 / Inno Setup 安装器）。
 
 用法：
-  pwsh -File tools\package.ps1
-  pwsh -File tools\package.ps1 -Preset windows-x64-release -Version 0.1.0
-  pwsh -File tools\package.ps1 -SkipBuild -Symbols
-  pwsh -File tools\package.ps1 -SkipBuild -Installer      # 需安装 Inno Setup 6
+  powershell -File tools\package.ps1
+  powershell -File tools\package.ps1 -Preset windows-x64-release -Version 0.1.0
+  powershell -File tools\package.ps1 -SkipBuild -Symbols
+  powershell -File tools\package.ps1 -SkipBuild -Installer      # 需 Inno Setup 6
+  powershell -File tools\package.ps1 -AutoInstall [-Offline -InstallerCache D:\packages]
 #>
 [CmdletBinding()]
 param(
@@ -17,12 +18,61 @@ param(
     [string]$Version = "0.1.0",
     [switch]$SkipBuild,
     [switch]$Symbols,
-    [switch]$Installer
+    [switch]$Installer,
+    [switch]$AutoInstall,
+    [switch]$Offline,
+    [string]$InstallerCache = ""
 )
 
 $ErrorActionPreference = "Stop"
 $repoRoot = Split-Path -Parent $PSScriptRoot
 Set-Location $repoRoot
+
+Import-Module (Join-Path $PSScriptRoot "DependencyCheck.psm1") -Force
+
+function Get-CurrentHostExe {
+    try {
+        $path = (Get-Process -Id $PID).Path
+        if ($path) { return $path }
+    } catch {
+    }
+    if ($PSVersionTable.PSEdition -eq "Core") {
+        return (Join-Path $PSHOME "pwsh.exe")
+    }
+    return (Join-Path $PSHOME "powershell.exe")
+}
+
+function Find-Iscc {
+    $pf86 = [Environment]::GetEnvironmentVariable("ProgramFiles(x86)")
+    $candidates = @()
+    if ($pf86) { $candidates += (Join-Path $pf86 "Inno Setup 6\ISCC.exe") }
+    if ($env:ProgramFiles) { $candidates += (Join-Path $env:ProgramFiles "Inno Setup 6\ISCC.exe") }
+    $candidates = $candidates | Where-Object { $_ -and (Test-Path $_) }
+    return ($candidates | Select-Object -First 1)
+}
+
+# --- 0. 打包前 Package 范围依赖检查 -------------------------------------------
+$assertArgs = @{ Scope = "Package" }
+if ($AutoInstall) { $assertArgs.AutoInstall = $true }
+if ($Offline) { $assertArgs.Offline = $true }
+if ($InstallerCache) { $assertArgs.InstallerCache = $InstallerCache }
+Assert-StringraDependencies @assertArgs | Out-Null
+
+# -Installer 需要 ISCC；缺失时仅在 -AutoInstall 下安装。
+$iscc = $null
+if ($Installer) {
+    $iscc = Find-Iscc
+    if (-not $iscc -and $AutoInstall) {
+        $innoArgs = @{ Report = @(Get-StringraDependencyReport -Scope Package -IncludeInno); AllowInno = $true }
+        if ($Offline) { $innoArgs.Offline = $true }
+        if ($InstallerCache) { $innoArgs.InstallerCache = $InstallerCache }
+        Install-StringraDependencies @innoArgs
+        $iscc = Find-Iscc
+    }
+    if (-not $iscc) {
+        throw "未找到 Inno Setup 6（ISCC.exe）。请安装后重试，或使用 -AutoInstall。"
+    }
+}
 
 $buildDir = Join-Path $repoRoot "out/build/$Preset"
 $stageName = "stringra-mvp-$Version"
@@ -32,7 +82,17 @@ $symbolsZip = Join-Path $repoRoot "dist/$stageName-symbols.zip"
 $installerPath = Join-Path $repoRoot "dist/$stageName-setup.exe"
 
 if (-not $SkipBuild) {
-    & pwsh -NoProfile -File (Join-Path $PSScriptRoot "build.ps1") -Preset $Preset
+    $hostExe = Get-CurrentHostExe
+    $buildArgs = @(
+        "-NoProfile", "-ExecutionPolicy", "Bypass",
+        "-File", (Join-Path $PSScriptRoot "build.ps1"),
+        "-Preset", $Preset
+    )
+    if ($AutoInstall) { $buildArgs += "-AutoInstall" }
+    if ($Offline) { $buildArgs += "-Offline" }
+    if ($InstallerCache) { $buildArgs += @("-InstallerCache", $InstallerCache) }
+
+    & $hostExe @buildArgs
     if ($LASTEXITCODE -ne 0) { throw "构建失败（退出码 $LASTEXITCODE）" }
 }
 
@@ -86,21 +146,58 @@ Get-ChildItem -Path (Join-Path $buildDir "bin") -Filter "*.dll" -ErrorAction Sil
     ForEach-Object { Copy-Item $_.FullName $stageDir -Force }
 
 # ---------------------------------------------------------------------------
-# 发布前自检：可执行文件不得依赖 VC runtime / 调试 CRT（M10 验收）。
+# 发布前自检：必须找到 dumpbin。
+# 1) 可执行文件不得依赖 VC runtime / 调试 CRT（M10 验收）。
+# 2) 产物不得依赖 d3dcompiler（运行期着色器编译需显式关闭）。
 # ---------------------------------------------------------------------------
 $dumpbin = Get-Command dumpbin.exe -ErrorAction SilentlyContinue
+$dumpbinPath = $null
 if ($dumpbin) {
-    $forbidden = "VCRUNTIME|MSVCP|ucrtbased|api-ms-win-crt|MSVCR"
-    foreach ($exe in @("stringra_editor.exe", "stringra_player.exe", "stringra_server.exe")) {
-        $dependencies = (& $dumpbin.Source /nologo /dependents (Join-Path $stageDir $exe)) -join "`n"
-        if ($dependencies -match $forbidden) {
-            throw "$exe 仍依赖 VC runtime，请使用 x64-windows-static + STRINGRA_STATIC_CRT=ON 构建。"
+    $dumpbinPath = $dumpbin.Source
+} else {
+    $pf86 = [Environment]::GetEnvironmentVariable("ProgramFiles(x86)")
+    if (-not $pf86) { $pf86 = "C:\Program Files (x86)" }
+    $vswhere = Join-Path $pf86 "Microsoft Visual Studio\Installer\vswhere.exe"
+    if (Test-Path $vswhere) {
+        $vsPath = & $vswhere -latest -products * `
+            -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 `
+            -property installationPath
+        if ($vsPath) {
+            $vsPath = ([string]$vsPath).Trim()
+            $msvcRoot = Join-Path $vsPath "VC\Tools\MSVC"
+            if (Test-Path $msvcRoot) {
+                $dumpbinPath = Get-ChildItem -Path $msvcRoot -Directory |
+                    Sort-Object Name -Descending |
+                    ForEach-Object { Join-Path $_.FullName "bin\Hostx64\x64\dumpbin.exe" } |
+                    Where-Object { Test-Path $_ } |
+                    Select-Object -First 1
+            }
         }
     }
-    Write-Host "[package] dependency check: no VC runtime DLLs"
-} else {
-    Write-Warning "未找到 dumpbin，跳过 VC runtime 依赖检查。"
 }
+if (-not $dumpbinPath) {
+    throw "未找到 dumpbin.exe（PATH 与 VS 安装目录均未找到）。请安装 VS 2022 C++ 工作负载后重试。"
+}
+Write-Host "[package] dumpbin: $dumpbinPath"
+
+$forbidden = "VCRUNTIME|MSVCP|ucrtbased|api-ms-win-crt|MSVCR"
+foreach ($exe in @("stringra_editor.exe", "stringra_player.exe", "stringra_server.exe")) {
+    $dependencies = (& $dumpbinPath /nologo /dependents (Join-Path $stageDir $exe)) -join "`n"
+    if ($dependencies -match $forbidden) {
+        throw "$exe 仍依赖 VC runtime，请使用 x64-windows-static + STRINGRA_STATIC_CRT=ON 构建。"
+    }
+}
+Write-Host "[package] dependency check: no VC runtime DLLs"
+
+$productFiles = @(Get-ChildItem -Path $stageDir -Recurse -File -Include "*.exe", "*.dll" -ErrorAction SilentlyContinue)
+foreach ($file in $productFiles) {
+    $dependencies = (& $dumpbinPath /nologo /dependents $file.FullName) -join "`n"
+    if ($dependencies -match "(?i)d3dcompiler") {
+        $message = "{0} 依赖 d3dcompiler_*.dll。请使用 -DSTRINGRA_ENABLE_RUNTIME_SHADER_COMPILE=OFF 重新构建，避免运行期着色器编译依赖。" -f $file.Name
+        throw $message
+    }
+}
+Write-Host "[package] dependency check: no d3dcompiler runtime dependency"
 
 # ---------------------------------------------------------------------------
 # 第三方许可证原文（兼容 x64-windows-static / -static-md 两种 vcpkg 前缀）
@@ -161,6 +258,42 @@ if ($missing.Count -gt 0) {
 }
 
 # ---------------------------------------------------------------------------
+# 包清单：记录版本、提交与每个文件的 SHA256，供解压后 verify.ps1 校验。
+# 路径相对 stage 根并使用 '/'，排除 manifest.json 自身；UTF-8 无 BOM。
+# ---------------------------------------------------------------------------
+$gitCommit = ""
+try {
+    $gitCommit = (& git -C $repoRoot rev-parse HEAD 2>$null | Select-Object -First 1)
+    if ($gitCommit) { $gitCommit = $gitCommit.Trim() }
+} catch {
+}
+if (-not $gitCommit) { $gitCommit = "unknown" }
+
+$generatedAt = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+$stageRootFull = (Resolve-Path $stageDir).Path.TrimEnd([char[]]@('\', '/'))
+$manifestFiles = @()
+foreach ($file in (Get-ChildItem -Path $stageDir -Recurse -File | Sort-Object FullName)) {
+    $relative = $file.FullName.Substring($stageRootFull.Length).TrimStart([char[]]@('\', '/')).Replace([char]'\', [char]'/')
+    if ($relative -eq "manifest.json") { continue }
+    $hash = (Get-FileHash -Path $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+    $manifestFiles += [PSCustomObject]@{
+        path   = $relative
+        sha256 = $hash
+    }
+}
+
+$manifest = [PSCustomObject]@{
+    version     = $Version
+    gitCommit   = $gitCommit
+    generatedAt = $generatedAt
+    files       = @($manifestFiles)
+}
+$manifestJson = $manifest | ConvertTo-Json -Depth 5
+$utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+[System.IO.File]::WriteAllText((Join-Path $stageDir "manifest.json"), $manifestJson, $utf8NoBom)
+Write-Host "[package] manifest: $(Join-Path $stageDir 'manifest.json') ($($manifestFiles.Count) files)"
+
+# ---------------------------------------------------------------------------
 # Portable ZIP（主产物）
 # ---------------------------------------------------------------------------
 New-Item -ItemType Directory -Force (Split-Path -Parent $zipPath) | Out-Null
@@ -191,12 +324,9 @@ if ($Symbols) {
 # 可选：Inno Setup 安装器
 # ---------------------------------------------------------------------------
 if ($Installer) {
-    $isccCandidates = @(
-        "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
-        "$env:ProgramFiles\Inno Setup 6\ISCC.exe"
-    )
-    $iscc = $isccCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
-    if (-not $iscc) { throw "未找到 Inno Setup 6（ISCC.exe）。请安装后重试或去掉 -Installer。" }
+    if (-not $iscc) {
+        throw "未找到 Inno Setup 6（ISCC.exe）。请安装后重试，或使用 -AutoInstall。"
+    }
 
     $script = Join-Path $repoRoot "tools/installer/stringra.iss"
     & $iscc "/DMyAppVersion=$Version" "/DStageDir=$stageDir" "/O$(Join-Path $repoRoot 'dist')" `

@@ -32,6 +32,13 @@ install(FILES
     "${CMAKE_SOURCE_DIR}/docs/ENGINE_MANUAL.md"
     DESTINATION .)
 
+# 解压即用的启动/校验脚本（随包根发布）。
+install(FILES
+    "${CMAKE_SOURCE_DIR}/tools/dist/run-editor.bat"
+    "${CMAKE_SOURCE_DIR}/tools/dist/run-player.bat"
+    "${CMAKE_SOURCE_DIR}/tools/dist/verify.ps1"
+    DESTINATION .)
+
 install(DIRECTORY "${CMAKE_SOURCE_DIR}/samples/hello_scene"
     DESTINATION samples
     PATTERN "Library/ModuleBuild" EXCLUDE)

@@ -69,6 +69,17 @@ option(STRINGRA_JOLT_FETCHCONTENT "Fetch Jolt via FetchContent instead of vcpkg"
 option(STRINGRA_BUILD_TESTS "Build unit/integration tests" ON)
 option(STRINGRA_WARNINGS_AS_ERRORS "Treat warnings as errors for Stringra targets" ON)
 
+# 运行期着色器编译（D3DCompile）：Debug 默认开启便于迭代，其他配置默认关闭，
+# 发布构建只使用 fxc 预编译的 DXBC。
+if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+    set(_stringra_runtime_shader_default ON)
+else()
+    set(_stringra_runtime_shader_default OFF)
+endif()
+option(STRINGRA_ENABLE_RUNTIME_SHADER_COMPILE
+       "Compile HLSL at runtime via D3DCompile (Debug default ON)"
+       ${_stringra_runtime_shader_default})
+
 # 逻辑模块宿主依赖平台层的动态库加载；无平台构建时关闭并提示。
 if(STRINGRA_ENABLE_LOGIC AND NOT STRINGRA_ENABLE_PLATFORM)
     message(STATUS "STRINGRA_ENABLE_LOGIC 需要平台层，已在此配置关闭")
@@ -154,4 +165,6 @@ message(STATUS "Stringra: platform=${STRINGRA_ENABLE_PLATFORM} render=${STRINGRA
                "physics=${STRINGRA_ENABLE_PHYSICS} audio=${STRINGRA_ENABLE_AUDIO} logic=${STRINGRA_ENABLE_LOGIC} "
                "net=${STRINGRA_ENABLE_NET} "
                "tests=${STRINGRA_BUILD_TESTS} "
-               "warnings_as_errors=${STRINGRA_WARNINGS_AS_ERRORS} build=${CMAKE_BUILD_TYPE}")
+               "warnings_as_errors=${STRINGRA_WARNINGS_AS_ERRORS} "
+               "runtime_shader_compile=${STRINGRA_ENABLE_RUNTIME_SHADER_COMPILE} "
+               "build=${CMAKE_BUILD_TYPE}")

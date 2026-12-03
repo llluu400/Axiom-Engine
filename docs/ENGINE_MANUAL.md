@@ -37,6 +37,19 @@
 | 显卡 | 支持 DirectX 11 Feature Level 11_0（M2 起需要；M1 不需要） |
 | 网络 | 首次构建需要访问 GitHub（FetchContent 下载 glm/spdlog/Catch2；vcpkg 下载 SDL3） |
 
+环境准备可用脚本自动检查/安装（Windows PowerShell 5.1）：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\bootstrap.ps1 -CheckOnly
+powershell -ExecutionPolicy Bypass -File tools\bootstrap.ps1 -AutoInstall
+powershell -ExecutionPolicy Bypass -File tools\bootstrap.ps1 -Offline -InstallerCache D:\packages
+```
+
+- `-CheckOnly`：只检查并打印依赖表格，缺失时以非零退出码失败；
+- `-AutoInstall`：通过 winget 安装缺失依赖；VS Build Tools 需追加 `-InstallVsBuildTools` 并以管理员身份运行；
+- `-Offline`：只从 `-InstallerCache` 本地缓存安装，不联网；
+- CI（`CI`/`TF_BUILD` 为真）只检查、**不自动安装**，所需工具须由运行器镜像预装。
+
 ### 1.2 必装工具
 
 | 工具 | 版本 | 用途 | 安装 |
@@ -123,6 +136,8 @@ powershell -ExecutionPolicy Bypass -File tools\build.ps1 -Preset windows-x64-deb
 | `-Preset windows-x64-release` | Release 构建（M10 打包/性能测试用，静态 CRT） |
 | `-Clean` | 删除 `out/build/<preset>` 后重新配置 |
 | `-SkipConfigure` | 仅构建（修改源码后加速） |
+| `-AutoInstall` | 进入构建前先委托 `bootstrap.ps1 -AutoInstall` 检查并安装缺失依赖 |
+| `-Offline` / `-InstallerCache <dir>` | 离线安装依赖时只使用本地缓存目录 |
 
 产物：
 
@@ -219,6 +234,8 @@ powershell -ExecutionPolicy Bypass -File tools\run-sandbox.ps1 -SandboxArgs "--f
 
 | 现象 | 原因 | 解决 |
 |---|---|---|
+| `缺少必需依赖` / `依赖检查失败` | 未安装 Git、CMake、Ninja、VS C++ 工作负载、Windows SDK 或 vcpkg | 先 `bootstrap.ps1 -CheckOnly` 查看缺失项；联网时 `bootstrap.ps1 -AutoInstall`；内网用 `bootstrap.ps1 -Offline -InstallerCache <dir>` |
+| 依赖自动安装失败（winget / 管理员） | winget 不可用、网络受限，或 VS Build Tools 需要管理员权限 | 安装 App Installer；以管理员运行 `bootstrap.ps1 -AutoInstall -InstallVsBuildTools`；或改用离线缓存 |
 | `VCPKG_ROOT 未设置且未找到 C:\dev\vcpkg` | 未运行 bootstrap 或新终端未生效 | 运行 `tools\bootstrap.ps1`；或 `setx VCPKG_ROOT ...` 后重开终端 |
 | `Could not find a package configuration file provided by "SDL3"` | vcpkg 未安装 SDL3 / 三元组不对 | 删除 `out\build\<preset>` 重新配置；确认 `VCPKG_TARGET_TRIPLET=x64-windows-static-md` |
 | `cl.exe` 找不到 / `CMAKE_CXX_COMPILER not set` | 未导入 MSVC 环境却用 Ninja | 用 `tools\build.ps1`，或在 Developer PowerShell 中执行 |
@@ -254,13 +271,17 @@ pwsh tools\package.ps1 -SkipBuild -Symbols -Installer
 
 脚本依次执行：
 
+0. 做 Package 范围依赖检查；`-AutoInstall` 时先安装缺失依赖（`-Installer` 需要 ISCC，缺失时会按 `-AutoInstall` 安装）；
 1. 调用 `tools\build.ps1` 构建 Release（`-SkipBuild` 可跳过）；
 2. 用同一套 CMake/Ninja 预构建示例逻辑模块（`/MT`），产物暂存到
    `<project>/Library/Modules/<module>_packaged.dll`；
 3. `cmake --install` 安装到 `dist/stringra-mvp-<version>/`，并复制运行时 DLL；
-4. 用 `dumpbin /dependents` 检查可执行文件，禁止依赖 `VCRUNTIME/MSVCP/ucrtbased/api-ms-win-crt`；
+4. 用 `dumpbin /dependents` 硬检查可执行文件：必须找到 dumpbin（PATH 或 vswhere 定位），
+   禁止依赖 `VCRUNTIME/MSVCP/ucrtbased/api-ms-win-crt`，并拒绝 `d3dcompiler_*.dll`
+   （需用 `STRINGRA_ENABLE_RUNTIME_SHADER_COMPILE=OFF` 构建）；
 5. 收集 `_deps`/vcpkg 的许可证到 `licenses/<name>/LICENSE.txt`；
-6. 压缩为 `dist/stringra-mvp-<version>-portable.zip`，生成 `dist/SHA256SUMS.txt`。
+6. 生成 `manifest.json`（版本、commit、生成时间与每个文件的 SHA256）；
+7. 压缩为 `dist/stringra-mvp-<version>-portable.zip`，生成 `dist/SHA256SUMS.txt`。
 
 包内布局：
 
@@ -268,13 +289,15 @@ pwsh tools\package.ps1 -SkipBuild -Symbols -Installer
 stringra-mvp-0.1.0/
   stringra_editor.exe  stringra_player.exe  stringra_server.exe  stringra.png
   README.md  THIRD_PARTY_NOTICES.md  ENGINE_MANUAL.md
+  run-editor.bat  run-player.bat  verify.ps1  manifest.json
   licenses/
   samples/hello_scene/     # 含 Library/Modules 预构建模块
   samples/minimal/
 ```
 
-解压到未安装 Visual Studio / CMake / vcpkg 的机器后，直接双击 `stringra_editor.exe`
-或运行 `stringra_player.exe --project samples\hello_scene\hello_scene.sgrproj` 即可。
+解压到未安装 Visual Studio / CMake / vcpkg 的机器后，可直接双击 `run-editor.bat` 或
+`run-player.bat --project samples\hello_scene\hello_scene.sgrproj` 启动；也可双击
+`stringra_editor.exe`，或用 `verify.ps1` 按 `manifest.json` 校验包完整性。
 完整发布流程、数据目录与干净机验证见第 13 章。
 
 ### 2.9 独立 Player（M8 / AC-01）
@@ -764,6 +787,11 @@ out/                      构建产物（gitignore）
 | 配置/布局无法保存 | `%LOCALAPPDATA%\Stringra` 无写权限 | 改用 `--portable`（写入 exe 旁 `StringraData/`），或修复目录权限 |
 | 卸载后仍有数据 | `%LOCALAPPDATA%\Stringra` 按设计保留 | 手动删除该目录即可完全清理；安装目录内无残留 |
 | 安装包无法生成 | 未安装 Inno Setup 6 | 安装 Inno Setup 6 后重试，或去掉 `-Installer` 只产出 portable zip |
+| `verify.ps1` 报 missing/mismatch | 解压不完整或文件被篡改 | 重新解压 portable zip；必要时用 `dist/SHA256SUMS.txt` 核对 zip 本身 |
+| 双击 `run-editor.bat` / `run-player.bat` 提示“请完整解压” | 启动脚本与 exe 不在同一目录 | 解压到同一目录后再运行；不要只复制单个 exe |
+| 启动脚本窗口一闪而过 | 程序退出码非 0 | 脚本会打印 `%LOCALAPPDATA%\Stringra\Logs` 并 `pause`；查看日志定位原因 |
+| `package.ps1` 报未找到 dumpbin | 未导入 MSVC 环境且 VS 安装不完整 | 安装 VS2022 C++ 工作负载；脚本会用 vswhere 定位 `Hostx64\x64\dumpbin.exe`，找不到则直接失败 |
+| `package.ps1` 报依赖 d3dcompiler | 发布包仍开启运行期着色器编译 | 使用 `-DSTRINGRA_ENABLE_RUNTIME_SHADER_COMPILE=OFF` 重新构建后再打包 |
 
 ---
 
@@ -783,8 +811,9 @@ out/                      构建产物（gitignore）
 - **M8 Player**：无内嵌资源包（直接读项目目录）、无分辨率/画质菜单、不支持运行时切换场景；窗口尺寸变化不重建交换链。
 - **M9 网络**：仅权威服务器 Transform 复制；无客户端预测/回滚、无组件/场景结构复制、无 NAT 穿透、无加密（TLS）、无反作弊、无 MMO 分区分服；默认最多 8 个客户端；物理不承诺跨平台确定性。
 - **M9 传输**：MVP 固定 ENet；`INetTransport` 已抽象，替换 GameNetworkingSockets 需自行实现该接口并重新编译。
-- **M10 发布**：portable zip 为主产物；Inno Setup 安装器需本机安装 Inno Setup 6；符号包需显式 `-Symbols`；`licenses/` 由脚本尽力收集，正式发布前需人工复核。
+- **M10 发布**：portable zip 为主产物；Inno Setup 安装器需本机安装 Inno Setup 6；符号包需显式 `-Symbols`；`licenses/` 由脚本尽力收集，正式发布前需人工复核。依赖可通过 `bootstrap.ps1 -AutoInstall` 自动获取；离线/内网使用 `-Offline -InstallerCache <dir>`（缓存需预置安装包，VS Build Tools 仍需管理员权限）。
 - **Windows 真机待验证**：D3D11 编辑器内的 Gizmo、PIE 渲染、物理调试线、真实音频设备、DLL 热重载、AC-25 性能、M9 双机联机/Network 面板、M10 干净机解压运行与安装器需在 Windows 上实测；Linux 侧仅完成双配置构建与自动化测试。
+- **vcpkg baseline 未入库**：`vcpkg-configuration.json` 由 `bootstrap.ps1` 首次生成并写入当时的 builtin-baseline；建议首次生成后提交该文件以锁定版本（`stb` 已在 `cmake/Dependencies.cmake` 固定到 commit）。
 
 ### 11.2 路线图
 
@@ -981,11 +1010,17 @@ pwsh tools\package.ps1 -Preset windows-x64-release
 
 # 追加符号包（PDB）与 Inno Setup 安装器
 pwsh tools\package.ps1 -SkipBuild -Symbols -Installer
+
+# 自动检查/安装打包依赖（含 ISCC；VS Build Tools 需另跑 bootstrap 并加 -InstallVsBuildTools）
+pwsh tools\package.ps1 -AutoInstall -Symbols -Installer
+
+# 离线/内网：只从本地缓存安装依赖，绝不联网
+pwsh tools\package.ps1 -Offline -InstallerCache D:\packages -Symbols -Installer
 ```
 
 | 产物 | 说明 |
 |---|---|
-| `dist/stringra-mvp-<ver>-portable.zip` | **主产物**：解压即用 |
+| `dist/stringra-mvp-<ver>-portable.zip` | **主产物**：解压即用（含 `manifest.json`、`verify.ps1`、`run-*.bat`） |
 | `dist/stringra-mvp-<ver>-symbols.zip` | 可选：编辑器/Player/Server/示例模块 PDB |
 | `dist/stringra-mvp-<ver>-setup.exe` | 可选：Inno Setup 安装器 |
 | `dist/SHA256SUMS.txt` | 上述产物的 SHA256 |
@@ -1013,22 +1048,37 @@ pwsh tools\package.ps1 -SkipBuild -Symbols -Installer
 
 1. 复制 `stringra-mvp-<ver>-portable.zip`，用 `certutil -hashfile <zip> SHA256`
    与 `SHA256SUMS.txt` 比对；
-2. 解压到任意目录，双击 `stringra_editor.exe`：应直接出现窗口，无缺失 DLL/VC runtime 弹窗；
-3. File → Open Project 打开 `samples\hello_scene\hello_scene.sgrproj`，Play 运行；
-4. 运行 `stringra_player.exe --project samples\hello_scene\hello_scene.sgrproj --frames 200`
+2. 解压到任意目录，运行 `powershell -ExecutionPolicy Bypass -File verify.ps1`：
+   应输出 `PASS`（checked/missing/mismatch 均符合预期）；
+3. 双击 `run-editor.bat`（或直接双击 `stringra_editor.exe`）：应直接出现窗口，无缺失 DLL/VC runtime 弹窗；
+4. File → Open Project 打开 `samples\hello_scene\hello_scene.sgrproj`，Play 运行；
+5. 运行 `run-player.bat --project samples\hello_scene\hello_scene.sgrproj --frames 200`
    与 `stringra_server.exe --scene samples\hello_scene\scenes\main.sgrscene.json --frames 60`；
-5. 确认 `%LOCALAPPDATA%\Stringra` 生成；再用 `--portable` 启动，确认写入 exe 旁 `StringraData/`；
-6. 若生成安装器，执行安装 → 启动 → 卸载：安装目录被删除，`%LOCALAPPDATA%\Stringra` 保留；
-7. 记录构建预设、commit、Windows 版本、截图与日志，回填 `docs/04-acceptance.md`。
+6. 确认 `%LOCALAPPDATA%\Stringra` 生成；再用 `--portable` 启动，确认写入 exe 旁 `StringraData/`；
+7. 若生成安装器，执行安装 → 启动 → 卸载：安装目录被删除，`%LOCALAPPDATA%\Stringra` 保留；
+8. 记录构建预设、commit、Windows 版本、截图与日志，回填 `docs/04-acceptance.md`。
 
 ### 13.5 发布前检查清单
 
 - [ ] `dumpbin /dependents` 无 `VCRUNTIME/MSVCP/ucrtbased/api-ms-win-crt`；
+- [ ] 发布包无 `d3dcompiler_*.dll` 依赖（`package.ps1` 硬门禁）；
 - [ ] 三个 exe 均存在，示例项目含预构建模块；
 - [ ] `licenses/` 覆盖实际链接的第三方库（含 ENet）；
+- [ ] `manifest.json` 覆盖包内文件，`verify.ps1` 输出 `PASS`；
+- [ ] `run-editor.bat` / `run-player.bat` 可正常启动或给出用法提示；
 - [ ] `SHA256SUMS.txt` 与实际产物一致；
 - [ ] 干净机按 13.4 走通；
 - [ ] 发布说明标注已知限制（第 11.1 节）。
+
+### 13.6 故障排查：依赖自动安装失败
+
+| 现象 | 可能原因 | 处理 |
+|---|---|---|
+| `依赖检查失败（缺失 N 项）` | 缺少 Git/CMake/Ninja/VS/SDK/vcpkg | `bootstrap.ps1 -CheckOnly` 查看明细；联网用 `-AutoInstall`，内网用 `-Offline -InstallerCache` |
+| `需要管理员权限` / VS Build Tools 未装 | 安装 VS Build Tools 必须提权 | 以管理员身份运行 `bootstrap.ps1 -AutoInstall -InstallVsBuildTools`；脚本会打印可复制命令 |
+| `未找到 winget` | 系统未安装 App Installer | 安装 App Installer 后重试，或改用离线缓存 |
+| 离线缓存缺少安装包 | `-InstallerCache` 未放齐 | 按 `*cmake*.msi\|*.exe`、`*ninja*.zip`、`*git*.exe`、`vs_BuildTools.exe`、`innosetup*.exe` 准备 |
+| CI 中报“只检查、不自动安装” | `CI`/`TF_BUILD` 为真 | 在 CI 运行器镜像中预装依赖；CI 不执行自动安装 |
 
 ---
 

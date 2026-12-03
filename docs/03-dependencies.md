@@ -101,6 +101,26 @@
 | vcpkg | 2024.12+（锁 commit） | MIT | 编译型依赖管理 | 仓库自带/官方 bootstrap |
 | PowerShell | 5.1+（CI 用 7.x） | Microsoft | 构建脚本 | 系统自带 |
 
+#### 5.1.1 自动获取（M10 补充）
+
+`tools/DependencyCheck.psm1` 统一提供依赖检查与安装，`bootstrap.ps1`、`build.ps1`、`package.ps1` 复用：
+
+| 依赖 | winget 包 ID / 获取方式 | 离线缓存文件（`-InstallerCache`） |
+|---|---|---|
+| Git | `Git.Git`（先 `--scope user`，失败再默认范围） | `*git*.exe` |
+| CMake | `Kitware.CMake`（先 `--scope user`，失败再默认范围） | `*cmake*.msi` 或 `*cmake*.exe` |
+| Ninja | `Ninja-build.Ninja`（先 `--scope user`，失败再默认范围） | `*ninja*.zip` |
+| VS2022 C++ 工作负载 / Windows SDK | 下载 `vs_BuildTools.exe`，加 `VCTools` + `Windows11SDK.22621`（需管理员） | `vs_BuildTools.exe` |
+| vcpkg | `git clone` + `bootstrap-vcpkg.bat`（`VCPKG_ROOT` 或 `C:\dev\vcpkg`） | 预置 `VCPKG_ROOT` |
+| Inno Setup 6（仅 `-Installer`） | `JRSoftware.InnoSetup` | `innosetup*.exe` |
+
+说明：
+
+- 默认 `bootstrap.ps1` 只检查并在缺失时报错；`-AutoInstall` 才安装，VS Build Tools 需显式 `-InstallVsBuildTools` 且以管理员运行。
+- `-Offline -InstallerCache <dir>` 绝不联网，只在缓存目录递归匹配上表文件并静默安装；缺失项汇总后报错。
+- CI（`CI`/`TF_BUILD` 为真）只检查、不自动安装，依赖须由运行器镜像预置。
+- 安装完成后脚本合并 Machine+User 的 PATH 刷新当前会话，并提示“新开终端后生效”。
+
 ### 5.2 库依赖
 
 | 名称 | 版本（锁定目标） | 许可证 | 获取 | 用途 | 新增? | 替代方案（为何不选） |
@@ -144,6 +164,7 @@
 - 升级走独立 PR：必须跑全量测试 + 手动验收 AC-05/AC-13/AC-17/AC-19（渲染/资源/物理/热重载是回归热点）。
 - ImGui docking 分支升级需要人工比对 `imgui_impl_sdl3` / `imgui_impl_dx11` 变更；升级记录写入本文附录（M1 起）。
 - 不允许 `GIT_TAG master/main` 或 `vcpkg` 无 baseline。
+- 当前状态：`stb` 已固定到 commit `6b5799b`；`vcpkg-configuration.json` 仍由 `bootstrap.ps1` 首次生成（写入运行时 baseline），建议生成后提交入库以锁定。
 
 ## 8. 决策状态（2026-11-04 已确认）
 

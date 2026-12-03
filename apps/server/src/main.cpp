@@ -107,7 +107,8 @@ int main(int argc, char** argv) {
     std::error_code fsError;
     const std::filesystem::path exePath = std::filesystem::absolute(argv[0], fsError);
     const std::string exeDir = exePath.parent_path().string();
-    std::string logDirectory = stringra::JoinPath(exeDir.empty() ? "." : exeDir, "Logs");
+    std::string logDirectory =
+        stringra::JoinPath(exeDir.empty() ? "." : exeDir, "StringraData/Logs");
     if (!portable) {
 #if defined(_WIN32)
         if (const char* localAppData = std::getenv("LOCALAPPDATA");

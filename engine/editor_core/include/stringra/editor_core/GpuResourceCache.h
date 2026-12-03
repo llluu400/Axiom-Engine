@@ -20,12 +20,21 @@ class IRenderDevice;
 
 namespace stringra::editor {
 
-// 管线着色器源码由应用层提供（editor_core 不依赖具体渲染后端）。
+// 管线着色器由应用层提供（editor_core 不依赖具体渲染后端）。
+// bytecode 为构建期内嵌的 DXBC；source 仅在运行期编译开启时非空。
+struct ShaderSource {
+    std::string_view source;
+    std::string_view entryPoint;
+    stringra::render::ShaderBlobView bytecode;
+
+    [[nodiscard]] bool Empty() const { return source.empty() && bytecode.Empty(); }
+};
+
 struct PipelineSources {
-    std::string_view blinnPhongVS;
-    std::string_view blinnPhongPS;
-    std::string_view outlineVS;   // 可空：空则跳过选中描边管线
-    std::string_view outlinePS;
+    ShaderSource blinnPhongVS;
+    ShaderSource blinnPhongPS;
+    ShaderSource outlineVS;   // 可空：空则跳过选中描边管线
+    ShaderSource outlinePS;
 };
 
 // 编辑器与 Player 共用的 GPU 资源缓存：

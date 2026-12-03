@@ -75,16 +75,28 @@ stringra::render::TextureHandle UploadTexture(stringra::render::IRenderDevice& d
 bool GpuResourceCache::Initialize(stringra::render::IRenderDevice& device,
                                   const PipelineSources& sources) {
     renderDevice = &device;
+
+    // 把应用层提供的 ShaderSource 填入 ShaderDesc：
+    // source 仅非空时赋值，entryPoint 空则回退到默认入口。
+    auto applyShader = [](stringra::render::ShaderDesc& desc,
+                          const stringra::editor::ShaderSource& source,
+                          std::string_view defaultEntryPoint,
+                          std::string_view targetProfile) {
+        if (!source.source.empty()) {
+            desc.source = std::string(source.source);
+        }
+        desc.entryPoint    = source.entryPoint.empty() ? std::string(defaultEntryPoint)
+                                                       : std::string(source.entryPoint);
+        desc.targetProfile = std::string(targetProfile);
+        desc.bytecode      = source.bytecode;
+    };
+
     stringra::render::PipelineDesc desc;
     desc.debugName = "BlinnPhong";
-    desc.vertexShader.source        = std::string(sources.blinnPhongVS);
-    desc.vertexShader.entryPoint    = "VS_main";
-    desc.vertexShader.targetProfile = "vs_5_0";
-    desc.vertexShader.debugName     = "BlinnPhong_VS";
-    desc.pixelShader.source         = std::string(sources.blinnPhongPS);
-    desc.pixelShader.entryPoint     = "PS_main";
-    desc.pixelShader.targetProfile  = "ps_5_0";
-    desc.pixelShader.debugName      = "BlinnPhong_PS";
+    applyShader(desc.vertexShader, sources.blinnPhongVS, "VS_main", "vs_5_0");
+    desc.vertexShader.debugName = "BlinnPhong_VS";
+    applyShader(desc.pixelShader, sources.blinnPhongPS, "PS_main", "ps_5_0");
+    desc.pixelShader.debugName = "BlinnPhong_PS";
     desc.topology = stringra::render::PrimitiveTopology::TriangleList;
 
     auto pipelineResult = device.CreatePipeline(desc);
@@ -96,18 +108,14 @@ bool GpuResourceCache::Initialize(stringra::render::IRenderDevice& device,
 
     // 选中描边管线：扩张法只画背面，深度写关闭，主渲染不受影响。
     // Player 不传描边着色器（outlineVS/PS 为空），直接跳过。
-    if (!sources.outlineVS.empty() && !sources.outlinePS.empty()) {
+    if (!sources.outlineVS.Empty() && !sources.outlinePS.Empty()) {
         stringra::render::PipelineDesc outlineDesc;
-        outlineDesc.debugName                = "SelectionOutline";
-        outlineDesc.vertexShader.source      = std::string(sources.outlineVS);
-        outlineDesc.vertexShader.entryPoint  = "VS_main";
-        outlineDesc.vertexShader.targetProfile = "vs_5_0";
-        outlineDesc.vertexShader.debugName   = "Outline_VS";
-        outlineDesc.pixelShader.source       = std::string(sources.outlinePS);
-        outlineDesc.pixelShader.entryPoint   = "PS_main";
-        outlineDesc.pixelShader.targetProfile = "ps_5_0";
-        outlineDesc.pixelShader.debugName    = "Outline_PS";
-        outlineDesc.topology                 = stringra::render::PrimitiveTopology::TriangleList;
+        outlineDesc.debugName = "SelectionOutline";
+        applyShader(outlineDesc.vertexShader, sources.outlineVS, "VS_main", "vs_5_0");
+        outlineDesc.vertexShader.debugName = "Outline_VS";
+        applyShader(outlineDesc.pixelShader, sources.outlinePS, "PS_main", "ps_5_0");
+        outlineDesc.pixelShader.debugName = "Outline_PS";
+        outlineDesc.topology = stringra::render::PrimitiveTopology::TriangleList;
         outlineDesc.rasterizer.cullMode      = stringra::render::CullMode::Front;
         outlineDesc.depthStencil.depthWriteEnable = false;
         outlineDesc.depthStencil.depthCompare     = stringra::render::DepthCompare::LessEqual;

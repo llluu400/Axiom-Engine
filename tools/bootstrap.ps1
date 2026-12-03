@@ -1,59 +1,63 @@
 #requires -Version 5.1
 <#
 引导脚本：检查工具链、准备 vcpkg、写入 VCPKG_ROOT 与 vcpkg-configuration.json（首次）。
-用法：pwsh -File tools\bootstrap.ps1 [-VcpkgRoot C:\dev\vcpkg] [-Force]
+用法：
+  powershell -ExecutionPolicy Bypass -File tools\bootstrap.ps1 [-VcpkgRoot C:\dev\vcpkg] [-Force]
+  powershell -ExecutionPolicy Bypass -File tools\bootstrap.ps1 -CheckOnly
+  powershell -ExecutionPolicy Bypass -File tools\bootstrap.ps1 -AutoInstall [-InstallVsBuildTools]
+  powershell -ExecutionPolicy Bypass -File tools\bootstrap.ps1 -Offline -InstallerCache D:\offline
 #>
 [CmdletBinding()]
 param(
     [string]$VcpkgRoot = "",
-    [switch]$Force
+    [switch]$Force,
+    [switch]$AutoInstall,
+    [switch]$InstallVsBuildTools,
+    [switch]$CheckOnly,
+    [switch]$Offline,
+    [string]$InstallerCache = ""
 )
 
 $ErrorActionPreference = "Stop"
 $repoRoot = Split-Path -Parent $PSScriptRoot
 Write-Host "[bootstrap] repo root: $repoRoot"
 
-function Test-CommandExists([string]$name) {
-    return [bool](Get-Command $name -ErrorAction SilentlyContinue)
-}
+Import-Module (Join-Path $PSScriptRoot "DependencyCheck.psm1") -Force
 
-# --- 工具链检查 ---------------------------------------------------------------
-$missing = @()
-foreach ($tool in @("git", "cmake", "ninja")) {
-    if (-not (Test-CommandExists $tool)) { $missing += $tool }
-}
-if ($missing.Count -gt 0) {
-    throw "缺少工具: $($missing -join ', ')。请安装 CMake 3.28+、Ninja、Git 后重试（winget install Kitware.CMake / Ninja-build.Ninja / Git.Git）。"
-}
-
-$cmakeVersion = (& cmake --version | Select-Object -First 1)
-Write-Host "[bootstrap] $cmakeVersion"
-Write-Host "[bootstrap] ninja $(& ninja --version)"
-
-# --- Visual Studio / MSVC 检查 ------------------------------------------------
-$vswhere = Join-Path "${env:ProgramFiles(x86)}" "Microsoft Visual Studio\Installer\vswhere.exe"
-if (-not (Test-Path $vswhere)) {
-    throw "未找到 vswhere.exe。请安装 Visual Studio 2022（勾选“使用 C++ 的桌面开发”工作负载）。"
-}
-$vsPath = (& $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath)
-if (-not $vsPath) {
-    throw "未找到带 C++ 工具链的 Visual Studio。请安装 VS2022 C++ 工作负载（含 Windows SDK）。"
-}
-$devCmd = Join-Path $vsPath "Common7\Tools\VsDevCmd.bat"
-if (-not (Test-Path $devCmd)) {
-    throw "VsDevCmd.bat 不存在: $devCmd"
-}
-Write-Host "[bootstrap] Visual Studio: $vsPath"
-
-# --- vcpkg --------------------------------------------------------------------
+# 先确定 vcpkg 路径，让依赖报告能检查自定义目录。
 if ([string]::IsNullOrWhiteSpace($VcpkgRoot)) {
     if ($env:VCPKG_ROOT) { $VcpkgRoot = $env:VCPKG_ROOT }
     elseif (Test-Path "C:\dev\vcpkg") { $VcpkgRoot = "C:\dev\vcpkg" }
     else { $VcpkgRoot = "C:\dev\vcpkg" }
 }
+$env:VCPKG_ROOT = $VcpkgRoot
 
+# --- 依赖检查 / 自动安装 ------------------------------------------------------
+# 默认只检查；仅 vcpkg 缺失时保留原有自动 clone/bootstrap 行为。
+$initialReport = @(Get-StringraDependencyReport -Scope Build)
+$missingRequired = @($initialReport | Where-Object { $_.Required -and -not $_.Found })
+$onlyVcpkgMissing = ($missingRequired.Count -eq 1 -and $missingRequired[0].Name -eq "vcpkg")
+if ($AutoInstall -or $CheckOnly -or -not $onlyVcpkgMissing) {
+    $null = Assert-StringraDependencies -Scope Build -AutoInstall:$AutoInstall `
+        -InstallVsBuildTools:$InstallVsBuildTools -Offline:$Offline `
+        -InstallerCache $InstallerCache -CheckOnly:$CheckOnly
+}
+
+if ($CheckOnly) {
+    Write-Host ""
+    Write-Host "[bootstrap] 依赖状态："
+    $status = @(Get-StringraDependencyReport -Scope Build)
+    $status | Format-Table Name, Required, Found, Version, MinVersion -AutoSize | Out-String | Write-Host
+    Write-Host "[bootstrap] 依赖检查完成（-CheckOnly，不修改系统）。"
+    return
+}
+
+# --- vcpkg --------------------------------------------------------------------
 $vcpkgExe = Join-Path $VcpkgRoot "vcpkg.exe"
 if (-not (Test-Path $vcpkgExe)) {
+    if ($Offline) {
+        throw "离线模式下无法 clone/bootstrap vcpkg。请预置 $vcpkgExe，或改用 -VcpkgRoot 指向已有 vcpkg。"
+    }
     if (-not (Test-Path (Join-Path $VcpkgRoot ".git"))) {
         Write-Host "[bootstrap] cloning vcpkg into $VcpkgRoot"
         New-Item -ItemType Directory -Force -Path (Split-Path -Parent $VcpkgRoot) | Out-Null
@@ -94,9 +98,14 @@ if ($Force -or -not (Test-Path $configPath)) {
     Write-Host "[bootstrap] keep existing $configPath"
 }
 
+# --- 结束输出依赖状态 ---------------------------------------------------------
 Write-Host ""
+Write-Host "[bootstrap] 依赖状态："
+$status = @(Get-StringraDependencyReport -Scope Build)
+$status | Format-Table Name, Required, Found, Version, MinVersion -AutoSize | Out-String | Write-Host
+
 Write-Host "[bootstrap] 完成。下一步："
-Write-Host "  pwsh -File tools\build.ps1 -Preset windows-x64-debug"
-Write-Host "  pwsh -File tools\test.ps1  -Preset windows-x64-debug"
-Write-Host "  pwsh -File tools\run-sandbox.ps1"
+Write-Host "  powershell -ExecutionPolicy Bypass -File tools\build.ps1 -Preset windows-x64-debug"
+Write-Host "  powershell -ExecutionPolicy Bypass -File tools\test.ps1  -Preset windows-x64-debug"
+Write-Host "  powershell -ExecutionPolicy Bypass -File tools\run-sandbox.ps1"
 Write-Host "提示：新开终端后 VCPKG_ROOT 才会生效；本脚本已在当前会话设置。"

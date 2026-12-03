@@ -88,8 +88,8 @@ FetchContent_MakeAvailable(nlohmann_json)
 # ---------------------------------------------------------------------------
 FetchContent_Declare(stb
     GIT_REPOSITORY https://github.com/nothings/stb.git
-    GIT_TAG        master
-    GIT_SHALLOW    TRUE
+    # 锁定 commit（2026-11-19，stb_image_write 更新）；禁止使用 master 分支漂移。
+    GIT_TAG        6b5799bae8a1fe3792691ef4b72ae26434c3e799
 )
 FetchContent_MakeAvailable(stb)
 if(NOT TARGET stringra_stb)

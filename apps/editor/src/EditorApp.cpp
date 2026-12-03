@@ -238,11 +238,16 @@ bool EditorApp::Initialize() {
     }
     device_ = std::move(deviceResult.value());
 
+    // 着色器全部使用构建期内嵌 DXBC；运行期编译开启时同时提供源码回退。
     const stringra::editor::PipelineSources pipelineSources{
-        stringra::render_d3d11::shaders::kBlinnPhongVS,
-        stringra::render_d3d11::shaders::kBlinnPhongPS,
-        stringra::render_d3d11::shaders::kOutlineVS,
-        stringra::render_d3d11::shaders::kOutlinePS,
+        {stringra::render_d3d11::shaders::BlinnPhongVSSource(), "VS_main",
+         stringra::render_d3d11::shaders::BlinnPhongVS()},
+        {stringra::render_d3d11::shaders::BlinnPhongPSSource(), "PS_main",
+         stringra::render_d3d11::shaders::BlinnPhongPS()},
+        {stringra::render_d3d11::shaders::OutlineVSSource(), "VS_main",
+         stringra::render_d3d11::shaders::OutlineVS()},
+        {stringra::render_d3d11::shaders::OutlinePSSource(), "PS_main",
+         stringra::render_d3d11::shaders::OutlinePS()},
     };
     if (!resources_.Initialize(*device_, pipelineSources)) return false;
 

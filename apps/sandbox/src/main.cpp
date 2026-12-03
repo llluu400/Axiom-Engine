@@ -171,14 +171,16 @@ int main(int argc, char** argv) {
     // -----------------------------------------------------------
     stringra::render::PipelineDesc pipelineDesc;
     pipelineDesc.debugName = "BlinnPhong";
-    pipelineDesc.vertexShader.source       = stringra::render_d3d11::shaders::kBlinnPhongVS;
-    pipelineDesc.vertexShader.entryPoint   = "VS_main";
+    pipelineDesc.vertexShader.source        = stringra::render_d3d11::shaders::BlinnPhongVSSource();
+    pipelineDesc.vertexShader.entryPoint    = "VS_main";
     pipelineDesc.vertexShader.targetProfile = "vs_5_0";
-    pipelineDesc.vertexShader.debugName    = "BlinnPhong_VS";
-    pipelineDesc.pixelShader.source        = stringra::render_d3d11::shaders::kBlinnPhongPS;
-    pipelineDesc.pixelShader.entryPoint    = "PS_main";
-    pipelineDesc.pixelShader.targetProfile = "ps_5_0";
-    pipelineDesc.pixelShader.debugName     = "BlinnPhong_PS";
+    pipelineDesc.vertexShader.bytecode      = stringra::render_d3d11::shaders::BlinnPhongVS();
+    pipelineDesc.vertexShader.debugName     = "BlinnPhong_VS";
+    pipelineDesc.pixelShader.source         = stringra::render_d3d11::shaders::BlinnPhongPSSource();
+    pipelineDesc.pixelShader.entryPoint     = "PS_main";
+    pipelineDesc.pixelShader.targetProfile  = "ps_5_0";
+    pipelineDesc.pixelShader.bytecode       = stringra::render_d3d11::shaders::BlinnPhongPS();
+    pipelineDesc.pixelShader.debugName      = "BlinnPhong_PS";
     pipelineDesc.topology = stringra::render::PrimitiveTopology::TriangleList;
 
     auto pipelineResult = device->CreatePipeline(pipelineDesc);

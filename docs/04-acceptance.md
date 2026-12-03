@@ -102,6 +102,13 @@
 | AC-39 | M10 | M | 安装/卸载无残留 | 运行 `-Installer` 生成的 setup → 卸载 | 安装目录被删除；`%LOCALAPPDATA%\Stringra` 按设计保留，删除后完全清理 |
 | AC-40 | M10 | A | tag CI Release | 推送 `v*` 标签（或手动触发 release workflow） | Release 构建、ctest、打包、SHA256、上传 GitHub Release 全绿 |
 | AC-41 | M10 | A | portable 数据目录 | 分别默认与 `--portable` 启动 editor/player/server | 默认写 `%LOCALAPPDATA%\Stringra`；`--portable` 写 exe 旁 `StringraData` |
+| AC-42 | M10 | A | 依赖自动检查/安装 | `powershell -ExecutionPolicy Bypass -File tools\bootstrap.ps1 -CheckOnly`；联网机器再执行 `-AutoInstall`（VS 需 `-InstallVsBuildTools`，管理员） | CheckOnly 打印依赖表格，缺失时非零退出；AutoInstall 后复检通过；CI（`CI`/`TF_BUILD`）只检查不安装 |
+| AC-43 | M10 | A | 便携包 manifest/verify | 解压 `stringra-mvp-<ver>-portable.zip`，运行 `powershell -ExecutionPolicy Bypass -File verify.ps1` | `manifest.json` 含 version/gitCommit/generatedAt/files；输出 checked/missing/mismatch 并 `PASS`（退出 0）；改动文件后为 `FAIL` |
+| AC-44 | M10 | M | 启动脚本 | 双击 `run-editor.bat`；运行 `run-player.bat`（无参数、带 `--project`） | 编辑器正常启动；player 无参数打印用法；退出码非 0 时打印日志目录并 `pause` |
+| AC-45 | M10 | M | 启动失败提示 | 删除或移走 exe 后运行 `run-editor.bat`；或制造非 0 退出 | 提示“请完整解压”；非 0 退出时打印 `%LOCALAPPDATA%\Stringra\Logs` 并 `pause` |
+| AC-46 | M10 | A | 发布包无 d3dcompiler 依赖 | `pwsh tools\package.ps1 -Preset windows-x64-release` | dumpbin 硬门禁通过：三个 exe 与 DLL 均不依赖 `d3dcompiler_*.dll`；命中则打包失败并提示 `STRINGRA_ENABLE_RUNTIME_SHADER_COMPILE=OFF` |
+
+> M10 任务项 G10（依赖自动化）：AC-42…AC-46 覆盖依赖自动检查/安装、便携包 manifest/verify、启动脚本、启动失败提示与发布包无 d3dcompiler 依赖。
 
 ## 3. 自动化测试清单
 
@@ -169,7 +176,7 @@
 | G7（M7 退出） | AC-17、AC-18、AC-19、AC-29、AC-30 | 打包/文档未定稿 |
 | G8（MVP 完成） | AC-01…AC-30 全部通过（含 AC-21、AC-22、AC-25、AC-28） | 第 8 节路线图项、文档中标注的 MVP 限制 |
 | G9（M9 退出） | AC-31…AC-34 自动化通过（Linux 侧已 PASS）；AC-35 Network 面板 Windows 实测 | 双机联机体验、防火墙配置 |
-| G10（M10 退出 / M11 启动前置） | AC-36…AC-41 全部通过（干净机、无 VC runtime、示例项目、安装卸载、tag CI、portable 数据目录） | 无；G10 未关闭不得启动 M11 |
+| G10（M10 退出 / M11 启动前置） | AC-36…AC-46 全部通过（干净机、无 VC runtime、示例项目、安装卸载、tag CI、portable 数据目录、依赖自动化/AC-42…AC-46） | 无；G10 未关闭不得启动 M11 |
 
 ## 7. 缺陷分级与阻断规则
 

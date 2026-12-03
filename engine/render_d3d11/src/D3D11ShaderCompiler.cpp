@@ -2,14 +2,19 @@
 #include "stringra/core/Path.h"
 #include "stringra/render_d3d11/D3D11ShaderCompiler.h"
 
+#include <cstdint>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#if defined(STRINGRA_ENABLE_RUNTIME_SHADER_COMPILE) && STRINGRA_ENABLE_RUNTIME_SHADER_COMPILE
+
 #include <d3dcompiler.h>
 #include <windows.h>
+#include <wrl/client.h>
 
-#include <cstdint>
 #include <filesystem>
 #include <fstream>
-#include <string>
-#include <vector>
 
 namespace fs = std::filesystem;
 
@@ -125,3 +130,21 @@ Result<ShaderBytecode> CompileShader(
 }
 
 } // namespace stringra::render_d3d11
+
+#else  // STRINGRA_ENABLE_RUNTIME_SHADER_COMPILE 关闭
+
+namespace stringra::render_d3d11 {
+
+Result<ShaderBytecode> CompileShader(
+    std::string_view /*hlslSource*/,
+    std::string_view /*entryPoint*/,
+    std::string_view /*targetProfile*/,
+    bool             /*debugBuild*/,
+    std::string_view /*cacheDir*/) {
+    return stringra::MakeError(stringra::ErrorCode::GpuError,
+        "runtime shader compilation disabled at build time (STRINGRA_ENABLE_RUNTIME_SHADER_COMPILE=OFF)");
+}
+
+} // namespace stringra::render_d3d11
+
+#endif

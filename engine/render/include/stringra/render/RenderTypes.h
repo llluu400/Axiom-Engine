@@ -3,6 +3,7 @@
 #include "stringra/core/Types.h"
 #include "stringra/math/Math.h"
 #include "stringra/render/Handles.h"
+#include "stringra/render/ShaderBlob.h"
 
 #include <array>
 #include <cstddef>
@@ -122,13 +123,14 @@ struct RasterizerDesc {
     bool     scissorEnable = false;
 };
 
-// Shader 描述：后端从预编译字节码或 HLSL 源码（带 include 目录）加载。
-// MVP 用 HLSL 源码 + D3DCompile，运行时首次编译并缓存字节码到磁盘。
+// Shader 描述：后端优先使用预编译字节码；bytecode 为空时回退到 HLSL 源码
+// 运行期编译（仅在开启 STRINGRA_ENABLE_RUNTIME_SHADER_COMPILE 的构建中可用）。
 struct ShaderDesc {
-    std::string source;           // HLSL 源码字符串（MVP）
-    std::string entryPoint;       // "main"
-    std::string targetProfile;   // "vs_5_0" / "ps_5_0"
-    std::string debugName;
+    ShaderBlobView bytecode{};    // 预编译 DXBC；空则按 source 运行期编译
+    std::string    source;        // HLSL 源码字符串
+    std::string    entryPoint;    // "main"
+    std::string    targetProfile; // "vs_5_0" / "ps_5_0"
+    std::string    debugName;
 };
 
 struct PipelineDesc {
