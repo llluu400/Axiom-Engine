@@ -1,6 +1,6 @@
-#include "ax/assets/Importer.h"
+#include "stringra/assets/Importer.h"
 
-#include "ax/core/Path.h"
+#include "stringra/core/Path.h"
 
 #include <assimp/Importer.hpp>
 #include <assimp/postprocess.h>
@@ -9,7 +9,7 @@
 #include <cmath>
 #include <string>
 
-namespace ax::assets {
+namespace stringra::assets {
 
 Result<MeshAsset> ImportMeshWithAssimp(std::string_view absolutePath) {
     const std::string path(absolutePath);
@@ -85,4 +85,4 @@ Result<MeshAsset> ImportMeshWithAssimp(std::string_view absolutePath) {
     return mesh;
 }
 
-} // namespace ax::assets
+} // namespace stringra::assets

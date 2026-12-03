@@ -1,10 +1,10 @@
-#include <ax/scene/World.h>
-#include <ax/scene/Serialization.h>
-#include <ax/scene/components/TransformComponent.h>
-#include <ax/scene/components/MeshRendererComponent.h>
-#include <ax/scene/components/LightComponents.h>
-#include <ax/scene/components/CameraComponent.h>
-#include <ax/core/Log.h>
+#include <stringra/scene/World.h>
+#include <stringra/scene/Serialization.h>
+#include <stringra/scene/components/TransformComponent.h>
+#include <stringra/scene/components/MeshRendererComponent.h>
+#include <stringra/scene/components/LightComponents.h>
+#include <stringra/scene/components/CameraComponent.h>
+#include <stringra/core/Log.h>
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
@@ -15,11 +15,11 @@
 #include <fstream>
 #include <iostream>
 
-using namespace ax::scene;
+using namespace stringra::scene;
 using namespace Catch::Matchers;
 
 // 测试不依赖日志初始化；Log.h 被 Serialization.cpp 引入，但 Warn 宏在 Log::GetLevel() 低于 Warn 时直接返回，不会触发 Initialize。
-// （catch_discover_tests 阶段还没 main()，静态初始化顺序可能踩 ax_core 内部全局状态。）
+// （catch_discover_tests 阶段还没 main()，静态初始化顺序可能踩 stringra_core 内部全局状态。）
 
 // ===========================================================================
 TEST_CASE("World CreateEntity → EntityCount 正确递增", "[scene]") {
@@ -30,7 +30,7 @@ TEST_CASE("World CreateEntity → EntityCount 正确递增", "[scene]") {
     REQUIRE(w.EntityCount() == 1);
     REQUIRE(e1.IsValid());
     REQUIRE(e1.GetName() == "A");
-    REQUIRE(e1.uuid != ax::kInvalidEntityId);
+    REQUIRE(e1.uuid != stringra::kInvalidEntityId);
     REQUIRE(w.FindByUUID(e1.uuid).IsValid());
 
     Entity e2 = w.CreateEntity("B");
@@ -141,7 +141,7 @@ TEST_CASE("序列化 JSON 往返：基础实体 + 组件", "[scene][serializatio
     ground.Add<MeshRendererComponent>().meshUuid = 0xAABBCC;
 
     nlohmann::json j;
-    auto wr = ax::scene::WorldToJSON(w, j);
+    auto wr = stringra::scene::WorldToJSON(w, j);
     if (!wr.ok()) {
         std::cerr << "WorldToJSON error: " << wr.error().message << " | " << wr.error().context << std::endl;
     }
@@ -151,7 +151,7 @@ TEST_CASE("序列化 JSON 往返：基础实体 + 组件", "[scene][serializatio
 
     // 再反序列化到新 World
     World loaded;
-    auto result = ax::scene::WorldFromJSON(j, loaded);
+    auto result = stringra::scene::WorldFromJSON(j, loaded);
     REQUIRE(result.ok());
     REQUIRE(loaded.EntityCount() == 2);
 
@@ -180,10 +180,10 @@ TEST_CASE("层级序列化：parent UUID 正确解析", "[scene][serialization]"
     w.SetParent(grand, child);
 
     nlohmann::json j;
-    auto wr = ax::scene::WorldToJSON(w, j); REQUIRE(wr.ok());
+    auto wr = stringra::scene::WorldToJSON(w, j); REQUIRE(wr.ok());
 
     World loaded;
-    auto result = ax::scene::WorldFromJSON(j, loaded);
+    auto result = stringra::scene::WorldFromJSON(j, loaded);
     REQUIRE(result.ok());
 
     Entity loadRoot  = loaded.FindByUUID(root.uuid);
@@ -207,13 +207,13 @@ TEST_CASE("SaveScene / LoadScene 文件级往返", "[scene][serialization]") {
     Entity e = w.CreateEntity("File Test");
     e.Add<PointLightComponent>().range = 42.0f;
 
-    std::filesystem::path tmp = std::filesystem::temp_directory_path() / "ax_scene_test_XXXXXX.ax_scene.json";
-    auto result = ax::scene::SaveScene(w, tmp.string());
+    std::filesystem::path tmp = std::filesystem::temp_directory_path() / "stringra_scene_test_XXXXXX.stringra_scene.json";
+    auto result = stringra::scene::SaveScene(w, tmp.string());
     REQUIRE(result.ok());
     REQUIRE(std::filesystem::exists(tmp));
 
     World loaded;
-    auto r2 = ax::scene::LoadScene(loaded, tmp.string());
+    auto r2 = stringra::scene::LoadScene(loaded, tmp.string());
     REQUIRE(r2.ok());
     REQUIRE(loaded.EntityCount() == 1);
     REQUIRE(loaded.FindByUUID(e.uuid).IsValid());

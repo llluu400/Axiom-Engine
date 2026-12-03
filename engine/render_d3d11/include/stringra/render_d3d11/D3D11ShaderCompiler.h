@@ -1,0 +1,27 @@
+#pragma once
+
+#include <d3dcompiler.h>
+
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace stringra::render_d3d11 {
+
+// 用 D3DCompile 编译 HLSL 源码，返回字节码 blob。
+// 首次编译后落盘到 cacheDir，后续从磁盘加载（避免每帧编译）。
+struct ShaderBytecode {
+    std::vector<std::uint8_t> data;
+
+    [[nodiscard]] const void* GetPointer() const { return data.data(); }
+    [[nodiscard]] std::size_t GetSize() const { return data.size(); }
+};
+
+Result<ShaderBytecode> CompileShader(
+    std::string_view hlslSource,
+    std::string_view entryPoint,
+    std::string_view targetProfile,   // "vs_5_0" / "ps_5_0"
+    bool             debugBuild,
+    std::string_view cacheDir);       // 缓存目录（空 = 不缓存）
+
+} // namespace stringra::render_d3d11

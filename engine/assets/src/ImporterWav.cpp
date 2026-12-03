@@ -1,4 +1,4 @@
-#include "ax/assets/Importer.h"
+#include "stringra/assets/Importer.h"
 
 #include <algorithm>
 #include <cstring>
@@ -7,7 +7,7 @@
 #include <iterator>
 #include <vector>
 
-namespace ax::assets {
+namespace stringra::assets {
 
 namespace {
 
@@ -120,4 +120,4 @@ Result<AudioClipAsset> ImportWav(std::string_view absolutePath) {
     return clip;
 }
 
-} // namespace ax::assets
+} // namespace stringra::assets

@@ -4,12 +4,12 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
-#include "ax/net/NetworkRuntime.h"
-#include "ax/net/NetProtocol.h"
-#include "ax/net/NetSerializer.h"
-#include "ax/net/NetTransport.h"
-#include "ax/scene/World.h"
-#include "ax/scene/components/TransformComponent.h"
+#include "stringra/net/NetworkRuntime.h"
+#include "stringra/net/NetProtocol.h"
+#include "stringra/net/NetSerializer.h"
+#include "stringra/net/NetTransport.h"
+#include "stringra/scene/World.h"
+#include "stringra/scene/components/TransformComponent.h"
 
 #include <atomic>
 #include <chrono>
@@ -32,8 +32,8 @@ std::uint16_t PickPort() {
     return static_cast<std::uint16_t>(30000u + ((base + sequence++) % 20000u));
 }
 
-bool StartServerOnFreePort(ax::net::NetworkRuntime& runtime, ax::scene::World& world,
-                           ax::net::NetworkConfig& config) {
+bool StartServerOnFreePort(stringra::net::NetworkRuntime& runtime, stringra::scene::World& world,
+                           stringra::net::NetworkConfig& config) {
     for (int attempt = 0; attempt < 40; ++attempt) {
         config.port = PickPort();
         if (runtime.StartServer(world, config)) return true;
@@ -55,8 +55,8 @@ bool TickUntil(const std::function<void()>& tick, const std::function<bool()>& d
     return done();
 }
 
-ax::net::NetworkConfig MakeConfig(std::uint16_t port) {
-    ax::net::NetworkConfig config;
+stringra::net::NetworkConfig MakeConfig(std::uint16_t port) {
+    stringra::net::NetworkConfig config;
     config.address             = "127.0.0.1";
     config.port                = port;
     config.heartbeatIntervalMs = 100;
@@ -70,20 +70,20 @@ ax::net::NetworkConfig MakeConfig(std::uint16_t port) {
 } // namespace
 
 TEST_CASE("Net: protocol serializer round-trip", "[net]") {
-    ax::net::NetWriter writer;
+    stringra::net::NetWriter writer;
     const std::string payload = "hello-net";
-    ax::net::WriteCustomMessage(writer, 0x1122334455667788ull, 42,
+    stringra::net::WriteCustomMessage(writer, 0x1122334455667788ull, 42,
                                 payload.data(), static_cast<std::uint32_t>(payload.size()));
 
-    ax::net::NetReader reader(writer.Data().data(), writer.Size());
-    ax::net::NetMessageId id{};
-    REQUIRE(ax::net::BeginRead(reader, id));
-    CHECK(id == ax::net::NetMessageId::Custom);
+    stringra::net::NetReader reader(writer.Data().data(), writer.Size());
+    stringra::net::NetMessageId id{};
+    REQUIRE(stringra::net::BeginRead(reader, id));
+    CHECK(id == stringra::net::NetMessageId::Custom);
 
     std::uint64_t target = 0;
     std::uint16_t messageId = 0;
     std::vector<std::uint8_t> data;
-    REQUIRE(ax::net::ReadCustomMessage(reader, target, messageId, data));
+    REQUIRE(stringra::net::ReadCustomMessage(reader, target, messageId, data));
     CHECK(target == 0x1122334455667788ull);
     CHECK(messageId == 42);
     CHECK(std::string(data.begin(), data.end()) == payload);
@@ -91,17 +91,17 @@ TEST_CASE("Net: protocol serializer round-trip", "[net]") {
 }
 
 TEST_CASE("Net: one server replicates transforms to two clients", "[net]") {
-    ax::scene::World serverWorld;
-    ax::scene::World clientWorldA;
-    ax::scene::World clientWorldB;
-    ax::net::NetworkRuntime server;
-    ax::net::NetworkRuntime clientA;
-    ax::net::NetworkRuntime clientB;
+    stringra::scene::World serverWorld;
+    stringra::scene::World clientWorldA;
+    stringra::scene::World clientWorldB;
+    stringra::net::NetworkRuntime server;
+    stringra::net::NetworkRuntime clientA;
+    stringra::net::NetworkRuntime clientB;
 
-    ax::net::NetworkConfig serverConfig = MakeConfig(0);
+    stringra::net::NetworkConfig serverConfig = MakeConfig(0);
     REQUIRE(StartServerOnFreePort(server, serverWorld, serverConfig));
 
-    const ax::net::NetworkConfig clientConfig = MakeConfig(serverConfig.port);
+    const stringra::net::NetworkConfig clientConfig = MakeConfig(serverConfig.port);
     REQUIRE(clientA.StartClient(clientWorldA, clientConfig));
     REQUIRE(clientB.StartClient(clientWorldB, clientConfig));
 
@@ -117,15 +117,15 @@ TEST_CASE("Net: one server replicates transforms to two clients", "[net]") {
     REQUIRE(TickUntil(tick, [&] { return clientA.IsConnected() && clientB.IsConnected(); },
                       8000));
     CHECK(server.Status().clientCount == 2);
-    CHECK(server.Status().role == ax::net::NetworkRole::Server);
-    CHECK(clientA.Status().role == ax::net::NetworkRole::Client);
-    CHECK(clientA.Status().protocolVersion == ax::net::kProtocolVersion);
+    CHECK(server.Status().role == stringra::net::NetworkRole::Server);
+    CHECK(clientA.Status().role == stringra::net::NetworkRole::Client);
+    CHECK(clientA.Status().protocolVersion == stringra::net::kProtocolVersion);
 
     // 服务端创建实体并移动 → 两个客户端均应出现并按 UUID 同步 Transform。
     auto box = serverWorld.CreateEntity("SyncBox");
-    box.Add<ax::scene::TransformComponent>();
-    box.Get<ax::scene::TransformComponent>()->position = {1.0f, 2.0f, 3.0f};
-    const ax::EntityId boxId = box.uuid;
+    box.Add<stringra::scene::TransformComponent>();
+    box.Get<stringra::scene::TransformComponent>()->position = {1.0f, 2.0f, 3.0f};
+    const stringra::EntityId boxId = box.uuid;
 
     const auto replicated = [&] {
         return clientWorldA.FindByUUID(boxId).IsValid() &&
@@ -133,16 +133,16 @@ TEST_CASE("Net: one server replicates transforms to two clients", "[net]") {
     };
     REQUIRE(TickUntil(tick, replicated, 3000));
 
-    const auto positionOf = [](ax::scene::World& world, ax::EntityId id) {
+    const auto positionOf = [](stringra::scene::World& world, stringra::EntityId id) {
         auto entity = world.FindByUUID(id);
-        const auto* transform = entity.Get<ax::scene::TransformComponent>();
+        const auto* transform = entity.Get<stringra::scene::TransformComponent>();
         return transform != nullptr ? transform->position : glm::vec3(0.0f);
     };
     CHECK(positionOf(clientWorldA, boxId).x == Catch::Approx(1.0f).margin(1e-4));
     CHECK(positionOf(clientWorldA, boxId).y == Catch::Approx(2.0f).margin(1e-4));
     CHECK(positionOf(clientWorldB, boxId).z == Catch::Approx(3.0f).margin(1e-4));
 
-    box.Get<ax::scene::TransformComponent>()->position = {7.5f, -1.0f, 0.25f};
+    box.Get<stringra::scene::TransformComponent>()->position = {7.5f, -1.0f, 0.25f};
     REQUIRE(TickUntil(tick, [&] {
                 return positionOf(clientWorldA, boxId).x ==
                        Catch::Approx(7.5f).margin(1e-4);
@@ -155,16 +155,16 @@ TEST_CASE("Net: one server replicates transforms to two clients", "[net]") {
 }
 
 TEST_CASE("Net: reconnect after server restarts", "[net]") {
-    ax::scene::World serverWorld;
-    ax::scene::World clientWorld;
-    ax::net::NetworkRuntime server;
-    ax::net::NetworkRuntime client;
+    stringra::scene::World serverWorld;
+    stringra::scene::World clientWorld;
+    stringra::net::NetworkRuntime server;
+    stringra::net::NetworkRuntime client;
 
-    ax::net::NetworkConfig serverConfig = MakeConfig(0);
+    stringra::net::NetworkConfig serverConfig = MakeConfig(0);
     serverConfig.timeoutMs = 600;
     REQUIRE(StartServerOnFreePort(server, serverWorld, serverConfig));
 
-    ax::net::NetworkConfig clientConfig = MakeConfig(serverConfig.port);
+    stringra::net::NetworkConfig clientConfig = MakeConfig(serverConfig.port);
     clientConfig.timeoutMs = 600;
     REQUIRE(client.StartClient(clientWorld, clientConfig));
 
@@ -188,28 +188,28 @@ TEST_CASE("Net: reconnect after server restarts", "[net]") {
     CHECK(server.Status().clientCount == 1);
 
     auto sphere = serverWorld.CreateEntity("ReplicatedAfterReconnect");
-    sphere.Add<ax::scene::TransformComponent>();
-    sphere.Get<ax::scene::TransformComponent>()->position = {4.0f, 5.0f, 6.0f};
-    const ax::EntityId sphereId = sphere.uuid;
+    sphere.Add<stringra::scene::TransformComponent>();
+    sphere.Get<stringra::scene::TransformComponent>()->position = {4.0f, 5.0f, 6.0f};
+    const stringra::EntityId sphereId = sphere.uuid;
     REQUIRE(TickUntil(tick, [&] { return clientWorld.FindByUUID(sphereId).IsValid(); }, 3000));
 
     const auto* transform =
-        clientWorld.FindByUUID(sphereId).Get<ax::scene::TransformComponent>();
+        clientWorld.FindByUUID(sphereId).Get<stringra::scene::TransformComponent>();
     REQUIRE(transform != nullptr);
     CHECK(transform->position.y == Catch::Approx(5.0f).margin(1e-4));
 }
 
 TEST_CASE("Net: protocol version mismatch is rejected", "[net]") {
-    ax::scene::World serverWorld;
-    ax::scene::World clientWorld;
-    ax::net::NetworkRuntime server;
-    ax::net::NetworkRuntime client;
+    stringra::scene::World serverWorld;
+    stringra::scene::World clientWorld;
+    stringra::net::NetworkRuntime server;
+    stringra::net::NetworkRuntime client;
 
-    ax::net::NetworkConfig serverConfig = MakeConfig(0);
+    stringra::net::NetworkConfig serverConfig = MakeConfig(0);
     serverConfig.protocolVersion = 1;
     REQUIRE(StartServerOnFreePort(server, serverWorld, serverConfig));
 
-    ax::net::NetworkConfig clientConfig = MakeConfig(serverConfig.port);
+    stringra::net::NetworkConfig clientConfig = MakeConfig(serverConfig.port);
     clientConfig.protocolVersion = 2;
     REQUIRE(client.StartClient(clientWorld, clientConfig));
 
@@ -221,7 +221,7 @@ TEST_CASE("Net: protocol version mismatch is rejected", "[net]") {
     };
 
     REQUIRE(TickUntil(tick, [&] {
-        return client.Status().clientState == ax::net::ClientConnectionState::Failed;
+        return client.Status().clientState == stringra::net::ClientConnectionState::Failed;
     }, 5000));
 
     CHECK_FALSE(client.IsConnected());
@@ -232,25 +232,25 @@ TEST_CASE("Net: protocol version mismatch is rejected", "[net]") {
     const std::uint64_t reconnects = client.Status().reconnectCount;
     for (int i = 0; i < 100; ++i) tick();
     CHECK(client.Status().reconnectCount == reconnects);
-    CHECK(client.Status().clientState == ax::net::ClientConnectionState::Failed);
+    CHECK(client.Status().clientState == stringra::net::ClientConnectionState::Failed);
 }
 
 TEST_CASE("Net: runs with 200ms latency and 5% packet loss", "[net]") {
-    ax::scene::World serverWorld;
-    ax::scene::World clientWorld;
-    ax::net::NetworkRuntime server;
-    ax::net::NetworkRuntime client;
+    stringra::scene::World serverWorld;
+    stringra::scene::World clientWorld;
+    stringra::net::NetworkRuntime server;
+    stringra::net::NetworkRuntime client;
 
-    ax::net::NetSimulation simulation;
+    stringra::net::NetSimulation simulation;
     simulation.latencyMs = 200;
     simulation.packetLoss = 0.05f;
 
-    ax::net::NetworkConfig serverConfig = MakeConfig(0);
+    stringra::net::NetworkConfig serverConfig = MakeConfig(0);
     serverConfig.timeoutMs = 4000;
     serverConfig.simulation = simulation;
     REQUIRE(StartServerOnFreePort(server, serverWorld, serverConfig));
 
-    ax::net::NetworkConfig clientConfig = MakeConfig(serverConfig.port);
+    stringra::net::NetworkConfig clientConfig = MakeConfig(serverConfig.port);
     clientConfig.timeoutMs = 4000;
     clientConfig.simulation = simulation;
     REQUIRE(client.StartClient(clientWorld, clientConfig));
@@ -268,16 +268,16 @@ TEST_CASE("Net: runs with 200ms latency and 5% packet loss", "[net]") {
     CHECK(client.Status().simulation.packetLoss == Catch::Approx(0.05f));
 
     auto cube = serverWorld.CreateEntity("LaggyCube");
-    cube.Add<ax::scene::TransformComponent>();
-    cube.Get<ax::scene::TransformComponent>()->position = {2.0f, 0.0f, -3.0f};
-    const ax::EntityId cubeId = cube.uuid;
+    cube.Add<stringra::scene::TransformComponent>();
+    cube.Get<stringra::scene::TransformComponent>()->position = {2.0f, 0.0f, -3.0f};
+    const stringra::EntityId cubeId = cube.uuid;
 
     REQUIRE(TickUntil(tick, [&] { return clientWorld.FindByUUID(cubeId).IsValid(); }, 5000));
 
-    cube.Get<ax::scene::TransformComponent>()->position = {10.0f, 1.0f, 1.0f};
+    cube.Get<stringra::scene::TransformComponent>()->position = {10.0f, 1.0f, 1.0f};
     REQUIRE(TickUntil(tick, [&] {
                 const auto* transform =
-                    clientWorld.FindByUUID(cubeId).Get<ax::scene::TransformComponent>();
+                    clientWorld.FindByUUID(cubeId).Get<stringra::scene::TransformComponent>();
                 return transform != nullptr &&
                        transform->position.x == Catch::Approx(10.0f).margin(1e-4);
             },

@@ -1,5 +1,5 @@
 {
-  "schema": "axiom.asset",
+  "schema": "stringra.asset",
   "version": 1,
   "id": "0xc100000000000001",
   "type": "texture",

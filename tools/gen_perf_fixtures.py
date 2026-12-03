@@ -2,10 +2,10 @@
 """生成性能基线（AC-25）与稳定性（AC-30）用的场景 fixture。
 
 产物：
-  tests/fixtures/perf.axproj
+  tests/fixtures/perf.sgrproj
   tests/fixtures/assets/meshes/sphere_2k.obj (+ .meta)
-  tests/fixtures/scenes/perf_500.axscene.json
-  tests/fixtures/scenes/perf_1000.axscene.json
+  tests/fixtures/scenes/perf_500.sgrscene.json
+  tests/fixtures/scenes/perf_1000.sgrscene.json
 
 约 2000 三角面/球，500 实体 ≈ 100 万三角面；1000 实体用于稳定性压测。
 """
@@ -74,14 +74,14 @@ def write_sphere(path):
 
 def entity(eid, name, position, mesh=None, scale=0.45, rotation=(1.0, 0.0, 0.0, 0.0)):
     components = {
-        "ax::scene::TransformComponent": {
+        "stringra::scene::TransformComponent": {
             "position": list(position),
             "rotation": list(rotation),
             "scale": [scale, scale, scale],
         }
     }
     if mesh is not None:
-        components["ax::scene::MeshRendererComponent"] = {
+        components["stringra::scene::MeshRendererComponent"] = {
             "mesh": mesh,
             "material": SPHERE_MATERIAL,
         }
@@ -93,13 +93,13 @@ def build_scene(count, columns=25, spacing=1.6):
         entity(0xE000000000000001, "Main Camera", (0.0, 34.0, 46.0), None, 1.0,
                (0.95, -0.31, 0.0, 0.0)),
     ]
-    entities[0]["components"]["ax::scene::CameraComponent"] = {
+    entities[0]["components"]["stringra::scene::CameraComponent"] = {
         "orthographic": False, "fovYDeg": 60.0, "orthoSize": 10.0,
         "nearPlane": 0.1, "farPlane": 1000.0,
     }
     entities.append(entity(0xE000000000000002, "Directional Light", (0.0, 20.0, 0.0),
                            None, 1.0))
-    entities[-1]["components"]["ax::scene::DirectionalLightComponent"] = {
+    entities[-1]["components"]["stringra::scene::DirectionalLightComponent"] = {
         "direction": [-0.4, -1.0, 0.3],
         "color": [1.0, 0.98, 0.94],
         "intensity": 1.1,
@@ -107,7 +107,7 @@ def build_scene(count, columns=25, spacing=1.6):
     for i in range(4):
         entities.append(entity(0xE000000000000010 + i, "Point Light {}".format(i + 1),
                                (-24.0 + i * 16.0, 12.0, 10.0), None, 1.0))
-        entities[-1]["components"]["ax::scene::PointLightComponent"] = {
+        entities[-1]["components"]["stringra::scene::PointLightComponent"] = {
             "color": [1.0, 0.85, 0.7],
             "intensity": 4.0,
             "range": 40.0,
@@ -131,7 +131,7 @@ def main():
     triangles = write_sphere(obj_path)
     with open(obj_path + ".meta", "w") as f:
         json.dump({
-            "schema": "axiom.asset",
+            "schema": "stringra.asset",
             "version": 1,
             "id": MESH_ID,
             "type": "mesh",
@@ -142,14 +142,14 @@ def main():
         }, f, indent=2)
         f.write("\n")
 
-    with open(os.path.join(ROOT, "perf.axproj"), "w") as f:
-        json.dump({"version": 1, "name": "Axiom Perf Fixture",
-                   "defaultScene": "scenes/perf_500.axscene.json"}, f, indent=2)
+    with open(os.path.join(ROOT, "perf.sgrproj"), "w") as f:
+        json.dump({"version": 1, "name": "Stringra Perf Fixture",
+                   "defaultScene": "scenes/perf_500.sgrscene.json"}, f, indent=2)
         f.write("\n")
 
     for count in (500, 1000):
         scene = build_scene(count)
-        with open(os.path.join(ROOT, "scenes", "perf_{}.axscene.json".format(count)), "w") as f:
+        with open(os.path.join(ROOT, "scenes", "perf_{}.sgrscene.json".format(count)), "w") as f:
             json.dump(scene, f, indent=1)
             f.write("\n")
         print("perf_{}: {} entities, {} triangles/entity, ~{} triangles total".format(

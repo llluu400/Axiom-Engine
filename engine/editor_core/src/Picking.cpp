@@ -1,9 +1,9 @@
 #define GLM_ENABLE_EXPERIMENTAL
-#include "ax/editor_core/Picking.h"
+#include "stringra/editor_core/Picking.h"
 
-#include "ax/scene/components/Hierarchy.h"
-#include "ax/scene/components/MeshRendererComponent.h"
-#include "ax/scene/components/TransformComponent.h"
+#include "stringra/scene/components/Hierarchy.h"
+#include "stringra/scene/components/MeshRendererComponent.h"
+#include "stringra/scene/components/TransformComponent.h"
 
 #include <glm/gtx/matrix_decompose.hpp>
 
@@ -11,7 +11,7 @@
 #include <cmath>
 #include <limits>
 
-namespace ax::editor {
+namespace stringra::editor {
 
 namespace {
 
@@ -52,10 +52,10 @@ bool ProjectToScreen(const glm::mat4& viewProj, const glm::vec3& point,
 
 } // namespace
 
-glm::mat4 ComputeEntityWorldMatrix(ax::scene::World& world,
-                                   const ax::scene::Entity& entity) {
+glm::mat4 ComputeEntityWorldMatrix(stringra::scene::World& world,
+                                   const stringra::scene::Entity& entity) {
     glm::mat4 local{1.0f};
-    if (const auto* t = entity.Get<ax::scene::TransformComponent>()) {
+    if (const auto* t = entity.Get<stringra::scene::TransformComponent>()) {
         local = t->LocalMatrix();
     }
     const auto parent = world.GetParent(entity);
@@ -65,7 +65,7 @@ glm::mat4 ComputeEntityWorldMatrix(ax::scene::World& world,
     return local;
 }
 
-PickRay MakePickRay(const ax::render::Camera& camera,
+PickRay MakePickRay(const stringra::render::Camera& camera,
                     float aspectWidthOverHeight,
                     float screenX, float screenY,
                     float screenWidth, float screenHeight) {
@@ -91,26 +91,26 @@ PickRay MakePickRay(const ax::render::Camera& camera,
     return ray;
 }
 
-std::optional<PickHit> PickEntity(ax::scene::World& world, const PickRay& ray,
+std::optional<PickHit> PickEntity(stringra::scene::World& world, const PickRay& ray,
                                   const PickMeshLookup& lookup, float maxDistance) {
     if (lookup == nullptr) return std::nullopt;
 
     std::optional<PickHit> best;
-    const auto view = world.Registry().view<ax::scene::MeshRendererComponent>();
+    const auto view = world.Registry().view<stringra::scene::MeshRendererComponent>();
     for (auto handle : view) {
-        const auto* mr = world.Registry().try_get<ax::scene::MeshRendererComponent>(handle);
+        const auto* mr = world.Registry().try_get<stringra::scene::MeshRendererComponent>(handle);
         if (mr == nullptr) continue;
 
-        ax::scene::Entity entity;
+        stringra::scene::Entity entity;
         entity.handle = handle;
         entity.world  = &world;
-        if (const auto* uuid = world.Registry().try_get<ax::scene::UuidComponent>(handle)) {
+        if (const auto* uuid = world.Registry().try_get<stringra::scene::UuidComponent>(handle)) {
             entity.uuid = uuid->uuid;
         } else {
             continue;
         }
 
-        const ax::render::Mesh* mesh = lookup(mr->meshUuid);
+        const stringra::render::Mesh* mesh = lookup(mr->meshUuid);
         if (mesh == nullptr || mesh->vertices.empty() || mesh->indices.size() < 3) continue;
 
         const glm::mat4 model = ComputeEntityWorldMatrix(world, entity);
@@ -140,13 +140,13 @@ std::optional<PickHit> PickEntity(ax::scene::World& world, const PickRay& ray,
     return best;
 }
 
-std::vector<ax::EntityId> PickEntitiesInScreenRect(
-    ax::scene::World& world, const ax::render::Camera& camera,
+std::vector<stringra::EntityId> PickEntitiesInScreenRect(
+    stringra::scene::World& world, const stringra::render::Camera& camera,
     float aspectWidthOverHeight,
     float minX, float minY, float maxX, float maxY,
     float screenWidth, float screenHeight,
     const PickMeshLookup& lookup) {
-    std::vector<ax::EntityId> result;
+    std::vector<stringra::EntityId> result;
     if (lookup == nullptr) return result;
 
     if (minX > maxX) std::swap(minX, maxX);
@@ -154,19 +154,19 @@ std::vector<ax::EntityId> PickEntitiesInScreenRect(
 
     const glm::mat4 viewProj =
         camera.ViewProjectionMatrix(aspectWidthOverHeight);
-    const auto view = world.Registry().view<ax::scene::MeshRendererComponent>();
+    const auto view = world.Registry().view<stringra::scene::MeshRendererComponent>();
     for (auto handle : view) {
-        const auto* mr = world.Registry().try_get<ax::scene::MeshRendererComponent>(handle);
+        const auto* mr = world.Registry().try_get<stringra::scene::MeshRendererComponent>(handle);
         if (mr == nullptr) continue;
 
-        ax::scene::Entity entity;
+        stringra::scene::Entity entity;
         entity.handle = handle;
         entity.world  = &world;
-        const auto* uuid = world.Registry().try_get<ax::scene::UuidComponent>(handle);
+        const auto* uuid = world.Registry().try_get<stringra::scene::UuidComponent>(handle);
         if (uuid == nullptr) continue;
         entity.uuid = uuid->uuid;
 
-        const ax::render::Mesh* mesh = lookup(mr->meshUuid);
+        const stringra::render::Mesh* mesh = lookup(mr->meshUuid);
         if (mesh == nullptr || mesh->vertices.empty()) continue;
 
         // 局部包围盒
@@ -221,4 +221,4 @@ bool DecomposeTRS(const glm::mat4& local,
            std::isfinite(outScale.z);
 }
 
-} // namespace ax::editor
+} // namespace stringra::editor

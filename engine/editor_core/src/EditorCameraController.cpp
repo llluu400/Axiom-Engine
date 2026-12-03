@@ -1,16 +1,16 @@
-#include "ax/editor_core/EditorCameraController.h"
+#include "stringra/editor_core/EditorCameraController.h"
 
 #include <algorithm>
 #include <cmath>
 
-namespace ax::editor {
+namespace stringra::editor {
 
 namespace {
 
 // 与 render::Camera::Forward() 完全一致的朝向公式（YXZ，前方 = -Z）。
 glm::vec3 DirectionFromAngles(float pitchDeg, float yawDeg) {
-    const float pitch = ax::ToRadians(pitchDeg);
-    const float yaw   = ax::ToRadians(yawDeg);
+    const float pitch = stringra::ToRadians(pitchDeg);
+    const float yaw   = stringra::ToRadians(yawDeg);
     const float cp = std::cos(pitch);
     const float sp = std::sin(pitch);
     const float cy = std::cos(yaw);
@@ -93,8 +93,8 @@ void EditorCameraController::OnInput(const CameraInputState& in, float dt) {
     }
 }
 
-ax::render::Camera EditorCameraController::BuildCamera() const {
-    ax::render::Camera camera;
+stringra::render::Camera EditorCameraController::BuildCamera() const {
+    stringra::render::Camera camera;
     camera.position = Position();
     camera.pitchDeg = pitchDeg_;
     camera.yawDeg   = yawDeg_;
@@ -102,4 +102,4 @@ ax::render::Camera EditorCameraController::BuildCamera() const {
     return camera;
 }
 
-} // namespace ax::editor
+} // namespace stringra::editor

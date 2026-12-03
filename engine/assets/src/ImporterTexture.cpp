@@ -1,11 +1,11 @@
-#include "ax/assets/Importer.h"
+#include "stringra/assets/Importer.h"
 
 #define STB_IMAGE_IMPLEMENTATION
 #include <stb_image.h>
 
 #include <filesystem>
 
-namespace ax::assets {
+namespace stringra::assets {
 
 Result<TextureAsset> ImportTexture(std::string_view absolutePath) {
     const std::string path(absolutePath);
@@ -44,4 +44,4 @@ Result<TextureAsset> ImportTextureAuto(std::string_view absolutePath) {
     return ImportTexture(absolutePath);
 }
 
-} // namespace ax::assets
+} // namespace stringra::assets

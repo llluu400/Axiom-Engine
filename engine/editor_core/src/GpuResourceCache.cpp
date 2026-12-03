@@ -1,14 +1,14 @@
-#include "ax/editor_core/GpuResourceCache.h"
+#include "stringra/editor_core/GpuResourceCache.h"
 
-#include "ax/assets/AssetDatabase.h"
-#include "ax/assets/AssetMeta.h"
-#include "ax/assets/AssetTypes.h"
-#include "ax/assets/Importer.h"
-#include "ax/core/Log.h"
-#include "ax/core/Path.h"
-#include "ax/core/Uuid.h"
-#include "ax/editor_core/BuiltinAssets.h"
-#include "ax/render/IRenderDevice.h"
+#include "stringra/assets/AssetDatabase.h"
+#include "stringra/assets/AssetMeta.h"
+#include "stringra/assets/AssetTypes.h"
+#include "stringra/assets/Importer.h"
+#include "stringra/core/Log.h"
+#include "stringra/core/Path.h"
+#include "stringra/core/Uuid.h"
+#include "stringra/editor_core/BuiltinAssets.h"
+#include "stringra/render/IRenderDevice.h"
 
 #include <algorithm>
 #include <cmath>
@@ -16,25 +16,25 @@
 #include <string>
 #include <vector>
 
-namespace ax::editor {
+namespace stringra::editor {
 
 namespace {
 
-bool UploadMesh(ax::render::IRenderDevice& device, ax::render::Mesh& mesh) {
+bool UploadMesh(stringra::render::IRenderDevice& device, stringra::render::Mesh& mesh) {
     if (mesh.vertices.empty() || mesh.indices.empty()) return false;
 
     auto vb = device.CreateBuffer(
-        ax::render::BufferDesc{mesh.vertices.size() * ax::render::StandardVertex::SizeBytes,
-                               ax::render::BufferUsage::Vertex,
-                               ax::render::MemoryUsage::Default,
+        stringra::render::BufferDesc{mesh.vertices.size() * stringra::render::StandardVertex::SizeBytes,
+                               stringra::render::BufferUsage::Vertex,
+                               stringra::render::MemoryUsage::Default,
                                mesh.debugName + "_VB"},
         mesh.vertices.data());
     if (!vb) return false;
 
     auto ib = device.CreateBuffer(
-        ax::render::BufferDesc{mesh.indices.size() * sizeof(std::uint32_t),
-                               ax::render::BufferUsage::Index,
-                               ax::render::MemoryUsage::Default,
+        stringra::render::BufferDesc{mesh.indices.size() * sizeof(std::uint32_t),
+                               stringra::render::BufferUsage::Index,
+                               stringra::render::MemoryUsage::Default,
                                mesh.debugName + "_IB"},
         mesh.indices.data());
     if (!ib) return false;
@@ -44,26 +44,26 @@ bool UploadMesh(ax::render::IRenderDevice& device, ax::render::Mesh& mesh) {
     return true;
 }
 
-ax::render::Material MakePaletteMaterial(const std::string& name, glm::vec3 albedo, float smoothness) {
-    ax::render::Material m;
+stringra::render::Material MakePaletteMaterial(const std::string& name, glm::vec3 albedo, float smoothness) {
+    stringra::render::Material m;
     m.albedo     = albedo;
     m.smoothness = smoothness;
     m.debugName  = name;
     return m;
 }
 
-ax::render::TextureHandle UploadTexture(ax::render::IRenderDevice& device,
-                                        const ax::assets::TextureAsset& texture,
+stringra::render::TextureHandle UploadTexture(stringra::render::IRenderDevice& device,
+                                        const stringra::assets::TextureAsset& texture,
                                         std::string_view debugName) {
-    if (!texture.IsValid()) return ax::render::kInvalidTexture;
-    ax::render::TextureDesc desc;
+    if (!texture.IsValid()) return stringra::render::kInvalidTexture;
+    stringra::render::TextureDesc desc;
     desc.width       = texture.width;
     desc.height      = texture.height;
-    desc.format      = ax::render::TextureFormat::RGBA8;
+    desc.format      = stringra::render::TextureFormat::RGBA8;
     desc.debugName   = std::string(debugName);
     auto result = device.CreateTexture2D(desc, texture.rgba8.data(),
                                          texture.width * 4u);
-    return result ? result.value() : ax::render::kInvalidTexture;
+    return result ? result.value() : stringra::render::kInvalidTexture;
 }
 
 } // namespace
@@ -72,10 +72,10 @@ ax::render::TextureHandle UploadTexture(ax::render::IRenderDevice& device,
 // GpuResourceCache
 // ===========================================================================
 
-bool GpuResourceCache::Initialize(ax::render::IRenderDevice& device,
+bool GpuResourceCache::Initialize(stringra::render::IRenderDevice& device,
                                   const PipelineSources& sources) {
     renderDevice = &device;
-    ax::render::PipelineDesc desc;
+    stringra::render::PipelineDesc desc;
     desc.debugName = "BlinnPhong";
     desc.vertexShader.source        = std::string(sources.blinnPhongVS);
     desc.vertexShader.entryPoint    = "VS_main";
@@ -85,11 +85,11 @@ bool GpuResourceCache::Initialize(ax::render::IRenderDevice& device,
     desc.pixelShader.entryPoint     = "PS_main";
     desc.pixelShader.targetProfile  = "ps_5_0";
     desc.pixelShader.debugName      = "BlinnPhong_PS";
-    desc.topology = ax::render::PrimitiveTopology::TriangleList;
+    desc.topology = stringra::render::PrimitiveTopology::TriangleList;
 
     auto pipelineResult = device.CreatePipeline(desc);
     if (!pipelineResult) {
-        AX_LOG_CRITICAL("editor", "pipeline creation failed: {}", pipelineResult.error().message);
+        STRINGRA_LOG_CRITICAL("editor", "pipeline creation failed: {}", pipelineResult.error().message);
         return false;
     }
     pipeline = pipelineResult.value();
@@ -97,7 +97,7 @@ bool GpuResourceCache::Initialize(ax::render::IRenderDevice& device,
     // 选中描边管线：扩张法只画背面，深度写关闭，主渲染不受影响。
     // Player 不传描边着色器（outlineVS/PS 为空），直接跳过。
     if (!sources.outlineVS.empty() && !sources.outlinePS.empty()) {
-        ax::render::PipelineDesc outlineDesc;
+        stringra::render::PipelineDesc outlineDesc;
         outlineDesc.debugName                = "SelectionOutline";
         outlineDesc.vertexShader.source      = std::string(sources.outlineVS);
         outlineDesc.vertexShader.entryPoint  = "VS_main";
@@ -107,17 +107,17 @@ bool GpuResourceCache::Initialize(ax::render::IRenderDevice& device,
         outlineDesc.pixelShader.entryPoint   = "PS_main";
         outlineDesc.pixelShader.targetProfile = "ps_5_0";
         outlineDesc.pixelShader.debugName    = "Outline_PS";
-        outlineDesc.topology                 = ax::render::PrimitiveTopology::TriangleList;
-        outlineDesc.rasterizer.cullMode      = ax::render::CullMode::Front;
+        outlineDesc.topology                 = stringra::render::PrimitiveTopology::TriangleList;
+        outlineDesc.rasterizer.cullMode      = stringra::render::CullMode::Front;
         outlineDesc.depthStencil.depthWriteEnable = false;
-        outlineDesc.depthStencil.depthCompare     = ax::render::DepthCompare::LessEqual;
+        outlineDesc.depthStencil.depthCompare     = stringra::render::DepthCompare::LessEqual;
 
         auto outlineResult = device.CreatePipeline(outlineDesc);
         if (outlineResult) {
             outlinePipeline = outlineResult.value();
         } else {
             // 描边失败不阻断编辑：仅记录，主渲染继续。
-            AX_LOG_WARN("editor", "outline pipeline creation failed: {}",
+            STRINGRA_LOG_WARN("editor", "outline pipeline creation failed: {}",
                         outlineResult.error().message);
         }
     }
@@ -125,7 +125,7 @@ bool GpuResourceCache::Initialize(ax::render::IRenderDevice& device,
     for (const auto& info : BuiltinMeshCatalog()) {
         auto mesh = BuildBuiltinMesh(info.id);
         if (!UploadMesh(device, mesh)) {
-            AX_LOG_ERROR("editor", "failed to upload builtin mesh {}", info.name);
+            STRINGRA_LOG_ERROR("editor", "failed to upload builtin mesh {}", info.name);
             continue;
         }
         meshes[info.id] = std::move(mesh);
@@ -140,53 +140,53 @@ bool GpuResourceCache::Initialize(ax::render::IRenderDevice& device,
     materials[DefaultMaterialId()] =
         MakePaletteMaterial("Default", glm::vec3(0.75f), 0.4f);
 
-    ax::render::SamplerDesc samplerDesc;
-    samplerDesc.filter   = ax::render::SamplerDesc::Filter::Linear;
-    samplerDesc.addressU = ax::render::SamplerDesc::Address::Wrap;
-    samplerDesc.addressV = ax::render::SamplerDesc::Address::Wrap;
+    stringra::render::SamplerDesc samplerDesc;
+    samplerDesc.filter   = stringra::render::SamplerDesc::Filter::Linear;
+    samplerDesc.addressU = stringra::render::SamplerDesc::Address::Wrap;
+    samplerDesc.addressV = stringra::render::SamplerDesc::Address::Wrap;
     auto samplerResult = device.CreateSampler(samplerDesc);
     if (samplerResult) {
         sampler = samplerResult.value();
     } else {
-        AX_LOG_WARN("editor", "sampler creation failed: {}", samplerResult.error().message);
+        STRINGRA_LOG_WARN("editor", "sampler creation failed: {}", samplerResult.error().message);
     }
 
     // 缺失资源占位：洋红棋盘（AC-15）。
-    missingTexture = UploadTexture(device, ax::assets::MakeMissingTexture(), "<missing>");
-    if (missingTexture == ax::render::kInvalidTexture) {
-        AX_LOG_ERROR("editor", "failed to upload missing-asset placeholder texture");
+    missingTexture = UploadTexture(device, stringra::assets::MakeMissingTexture(), "<missing>");
+    if (missingTexture == stringra::render::kInvalidTexture) {
+        STRINGRA_LOG_ERROR("editor", "failed to upload missing-asset placeholder texture");
     }
     return true;
 }
 
-void GpuResourceCache::Shutdown(ax::render::IRenderDevice& device) {
+void GpuResourceCache::Shutdown(stringra::render::IRenderDevice& device) {
     for (auto& [id, mesh] : meshes) {
         (void)id;
-        if (mesh.vertexBuffer != ax::render::kInvalidBuffer) device.DestroyBuffer(mesh.vertexBuffer);
-        if (mesh.indexBuffer  != ax::render::kInvalidBuffer) device.DestroyBuffer(mesh.indexBuffer);
+        if (mesh.vertexBuffer != stringra::render::kInvalidBuffer) device.DestroyBuffer(mesh.vertexBuffer);
+        if (mesh.indexBuffer  != stringra::render::kInvalidBuffer) device.DestroyBuffer(mesh.indexBuffer);
     }
     meshes.clear();
     materials.clear();
-    if (pipeline != ax::render::kInvalidPipeline) {
+    if (pipeline != stringra::render::kInvalidPipeline) {
         device.DestroyPipeline(pipeline);
-        pipeline = ax::render::kInvalidPipeline;
+        pipeline = stringra::render::kInvalidPipeline;
     }
-    if (outlinePipeline != ax::render::kInvalidPipeline) {
+    if (outlinePipeline != stringra::render::kInvalidPipeline) {
         device.DestroyPipeline(outlinePipeline);
-        outlinePipeline = ax::render::kInvalidPipeline;
+        outlinePipeline = stringra::render::kInvalidPipeline;
     }
     for (auto& [id, texture] : textures) {
         (void)id;
-        if (texture != ax::render::kInvalidTexture) device.DestroyTexture(texture);
+        if (texture != stringra::render::kInvalidTexture) device.DestroyTexture(texture);
     }
     textures.clear();
-    if (missingTexture != ax::render::kInvalidTexture) {
+    if (missingTexture != stringra::render::kInvalidTexture) {
         device.DestroyTexture(missingTexture);
-        missingTexture = ax::render::kInvalidTexture;
+        missingTexture = stringra::render::kInvalidTexture;
     }
-    if (sampler != ax::render::kInvalidSampler) {
+    if (sampler != stringra::render::kInvalidSampler) {
         device.DestroySampler(sampler);
-        sampler = ax::render::kInvalidSampler;
+        sampler = stringra::render::kInvalidSampler;
     }
     renderDevice = nullptr;
 }
@@ -199,32 +199,32 @@ std::string EntityLabel(std::string_view name) {
 
 } // namespace
 
-ax::render::Mesh* GpuResourceCache::GetOrLoadMesh(ax::EntityId id,
+stringra::render::Mesh* GpuResourceCache::GetOrLoadMesh(stringra::EntityId id,
                                                   std::string_view sourceEntity) {
     if (auto it = meshes.find(id); it != meshes.end()) return &it->second;
 
-    auto fallbackToCube = [&]() -> ax::render::Mesh* {
+    auto fallbackToCube = [&]() -> stringra::render::Mesh* {
         const BuiltinMeshInfo* cube = FindBuiltinMesh("Cube");
         if (cube == nullptr) return nullptr;
         auto it = meshes.find(cube->id);
         return it != meshes.end() ? &it->second : nullptr;
     };
 
-    if (assetDb == nullptr || renderDevice == nullptr || id == ax::kInvalidAssetId) {
+    if (assetDb == nullptr || renderDevice == nullptr || id == stringra::kInvalidAssetId) {
         return fallbackToCube();
     }
 
-    const ax::AssetMeta* meta = assetDb->Find(id);
+    const stringra::AssetMeta* meta = assetDb->Find(id);
     if (meta == nullptr) {
         if (loggedMissing.insert(id).second) {
-            AX_LOG_ERROR("asset", "mesh asset {} not found in database; entity '{}'",
+            STRINGRA_LOG_ERROR("asset", "mesh asset {} not found in database; entity '{}'",
                         ToHexId(id), EntityLabel(sourceEntity));
         }
         return fallbackToCube();
     }
-    if (meta->type != ax::AssetType::Mesh) {
+    if (meta->type != stringra::AssetType::Mesh) {
         if (loggedMissing.insert(id).second) {
-            AX_LOG_ERROR("asset", "asset {} is not a mesh (type={}); entity '{}'",
+            STRINGRA_LOG_ERROR("asset", "asset {} is not a mesh (type={}); entity '{}'",
                         ToHexId(id), ToString(meta->type), EntityLabel(sourceEntity));
         }
         return fallbackToCube();
@@ -233,28 +233,28 @@ ax::render::Mesh* GpuResourceCache::GetOrLoadMesh(ax::EntityId id,
     auto absolute = assetDb->AbsolutePath(*meta);
     if (!absolute.ok()) {
         if (loggedMissing.insert(id).second) {
-            AX_LOG_ERROR("asset", "mesh asset {} has invalid path '{}'; entity '{}'",
+            STRINGRA_LOG_ERROR("asset", "mesh asset {} has invalid path '{}'; entity '{}'",
                         ToHexId(id), meta->sourcePath, EntityLabel(sourceEntity));
         }
         return fallbackToCube();
     }
 
-    auto imported = ax::assets::ImportMesh(absolute.value());
+    auto imported = stringra::assets::ImportMesh(absolute.value());
     if (!imported.ok()) {
         if (loggedMissing.insert(id).second) {
-            AX_LOG_ERROR("asset", "missing mesh asset {} (path={}): {}; entity '{}'",
+            STRINGRA_LOG_ERROR("asset", "missing mesh asset {} (path={}): {}; entity '{}'",
                         ToHexId(id), meta->sourcePath, imported.error().message,
                         EntityLabel(sourceEntity));
         }
         return fallbackToCube();
     }
 
-    const ax::assets::MeshAsset& source = imported.value();
-    ax::render::Mesh mesh;
+    const stringra::assets::MeshAsset& source = imported.value();
+    stringra::render::Mesh mesh;
     mesh.debugName = meta->sourcePath;
     mesh.vertices.reserve(source.vertices.size());
-    for (const ax::assets::MeshVertex& v : source.vertices) {
-        ax::render::StandardVertex vertex;
+    for (const stringra::assets::MeshVertex& v : source.vertices) {
+        stringra::render::StandardVertex vertex;
         vertex.position = glm::vec3(v.position[0], v.position[1], v.position[2]);
         vertex.normal   = glm::vec3(v.normal[0], v.normal[1], v.normal[2]);
         vertex.uv       = glm::vec2(v.uv[0], v.uv[1]);
@@ -263,38 +263,38 @@ ax::render::Mesh* GpuResourceCache::GetOrLoadMesh(ax::EntityId id,
     mesh.indices = source.indices;
 
     if (!UploadMesh(*renderDevice, mesh)) {
-        AX_LOG_ERROR("editor", "failed to upload mesh asset {} ({})",
+        STRINGRA_LOG_ERROR("editor", "failed to upload mesh asset {} ({})",
                      ToHexId(id), meta->sourcePath);
         return fallbackToCube();
     }
     meshes[id] = std::move(mesh);
-    AX_LOG_INFO("asset", "loaded mesh {} ({} vertices)", meta->sourcePath,
+    STRINGRA_LOG_INFO("asset", "loaded mesh {} ({} vertices)", meta->sourcePath,
                 meshes[id].vertices.size());
     return &meshes[id];
 }
 
-ax::render::Material* GpuResourceCache::GetOrLoadMaterial(ax::EntityId id,
+stringra::render::Material* GpuResourceCache::GetOrLoadMaterial(stringra::EntityId id,
                                                           std::string_view sourceEntity) {
     if (auto it = materials.find(id); it != materials.end()) return &it->second;
 
-    ax::render::Material* fallback = nullptr;
+    stringra::render::Material* fallback = nullptr;
     if (auto it = materials.find(DefaultMaterialId()); it != materials.end()) {
         fallback = &it->second;
     }
 
-    if (assetDb == nullptr || id == ax::kInvalidAssetId) return fallback;
+    if (assetDb == nullptr || id == stringra::kInvalidAssetId) return fallback;
 
-    const ax::AssetMeta* meta = assetDb->Find(id);
+    const stringra::AssetMeta* meta = assetDb->Find(id);
     if (meta == nullptr) {
         if (loggedMissing.insert(id).second) {
-            AX_LOG_ERROR("asset", "material asset {} not found in database; entity '{}'",
+            STRINGRA_LOG_ERROR("asset", "material asset {} not found in database; entity '{}'",
                         ToHexId(id), EntityLabel(sourceEntity));
         }
         return fallback;
     }
-    if (meta->type != ax::AssetType::Material) {
+    if (meta->type != stringra::AssetType::Material) {
         if (loggedMissing.insert(id).second) {
-            AX_LOG_ERROR("asset", "asset {} is not a material (type={}); entity '{}'",
+            STRINGRA_LOG_ERROR("asset", "asset {} is not a material (type={}); entity '{}'",
                         ToHexId(id), ToString(meta->type), EntityLabel(sourceEntity));
         }
         return fallback;
@@ -303,24 +303,24 @@ ax::render::Material* GpuResourceCache::GetOrLoadMaterial(ax::EntityId id,
     auto absolute = assetDb->AbsolutePath(*meta);
     if (!absolute.ok()) {
         if (loggedMissing.insert(id).second) {
-            AX_LOG_ERROR("asset", "material asset {} has invalid path '{}'; entity '{}'",
+            STRINGRA_LOG_ERROR("asset", "material asset {} has invalid path '{}'; entity '{}'",
                         ToHexId(id), meta->sourcePath, EntityLabel(sourceEntity));
         }
         return fallback;
     }
 
-    auto imported = ax::assets::ImportMaterial(absolute.value());
+    auto imported = stringra::assets::ImportMaterial(absolute.value());
     if (!imported.ok()) {
         if (loggedMissing.insert(id).second) {
-            AX_LOG_ERROR("asset", "missing material asset {} (path={}): {}; entity '{}'",
+            STRINGRA_LOG_ERROR("asset", "missing material asset {} (path={}): {}; entity '{}'",
                         ToHexId(id), meta->sourcePath, imported.error().message,
                         EntityLabel(sourceEntity));
         }
         return fallback;
     }
 
-    const ax::assets::MaterialAsset& source = imported.value();
-    ax::render::Material material;
+    const stringra::assets::MaterialAsset& source = imported.value();
+    stringra::render::Material material;
     material.debugName = source.name.empty() ? meta->sourcePath : source.name;
     material.albedo     = glm::vec3(source.baseColor[0], source.baseColor[1],
                                     source.baseColor[2]);
@@ -335,7 +335,7 @@ ax::render::Material* GpuResourceCache::GetOrLoadMaterial(ax::EntityId id,
                 GetOrLoadTexture(*textureId, sourceEntity);
         } else {
             // 材质引用了一个没有 `.meta` 的贴图：洋红棋盘 + 明确报错（AC-15）。
-            AX_LOG_ERROR("asset",
+            STRINGRA_LOG_ERROR("asset",
                          "missing texture '{}' referenced by material {} (entity '{}')",
                          source.albedoPath, ToHexId(id), EntityLabel(sourceEntity));
             material.albedoTexture = missingTexture;
@@ -343,30 +343,30 @@ ax::render::Material* GpuResourceCache::GetOrLoadMaterial(ax::EntityId id,
     }
 
     materials[id] = std::move(material);
-    AX_LOG_INFO("asset", "loaded material {} ({})", meta->sourcePath,
+    STRINGRA_LOG_INFO("asset", "loaded material {} ({})", meta->sourcePath,
                 materials[id].debugName);
     return &materials[id];
 }
 
-ax::render::TextureHandle GpuResourceCache::GetOrLoadTexture(ax::AssetId id,
+stringra::render::TextureHandle GpuResourceCache::GetOrLoadTexture(stringra::AssetId id,
                                                              std::string_view sourceEntity) {
     if (auto it = textures.find(id); it != textures.end()) return it->second;
 
-    if (assetDb == nullptr || renderDevice == nullptr || id == ax::kInvalidAssetId) {
+    if (assetDb == nullptr || renderDevice == nullptr || id == stringra::kInvalidAssetId) {
         return missingTexture;
     }
 
-    const ax::AssetMeta* meta = assetDb->Find(id);
+    const stringra::AssetMeta* meta = assetDb->Find(id);
     if (meta == nullptr) {
         if (loggedMissing.insert(id).second) {
-            AX_LOG_ERROR("asset", "missing texture asset {} referenced by entity '{}'",
+            STRINGRA_LOG_ERROR("asset", "missing texture asset {} referenced by entity '{}'",
                         ToHexId(id), EntityLabel(sourceEntity));
         }
         return missingTexture;
     }
-    if (meta->type != ax::AssetType::Texture) {
+    if (meta->type != stringra::AssetType::Texture) {
         if (loggedMissing.insert(id).second) {
-            AX_LOG_ERROR("asset", "asset {} is not a texture (type={}); entity '{}'",
+            STRINGRA_LOG_ERROR("asset", "asset {} is not a texture (type={}); entity '{}'",
                         ToHexId(id), ToString(meta->type), EntityLabel(sourceEntity));
         }
         return missingTexture;
@@ -375,48 +375,48 @@ ax::render::TextureHandle GpuResourceCache::GetOrLoadTexture(ax::AssetId id,
     auto absolute = assetDb->AbsolutePath(*meta);
     if (!absolute.ok()) {
         if (loggedMissing.insert(id).second) {
-            AX_LOG_ERROR("asset", "texture asset {} has invalid path '{}'; entity '{}'",
+            STRINGRA_LOG_ERROR("asset", "texture asset {} has invalid path '{}'; entity '{}'",
                         ToHexId(id), meta->sourcePath, EntityLabel(sourceEntity));
         }
         return missingTexture;
     }
 
-    auto imported = ax::assets::ImportTexture(absolute.value());
+    auto imported = stringra::assets::ImportTexture(absolute.value());
     if (!imported.ok()) {
         if (loggedMissing.insert(id).second) {
-            AX_LOG_ERROR("asset", "missing texture asset {} (path={}): {}; entity '{}'",
+            STRINGRA_LOG_ERROR("asset", "missing texture asset {} (path={}): {}; entity '{}'",
                         ToHexId(id), meta->sourcePath, imported.error().message,
                         EntityLabel(sourceEntity));
         }
         return missingTexture;
     }
 
-    const ax::render::TextureHandle handle =
+    const stringra::render::TextureHandle handle =
         UploadTexture(*renderDevice, imported.value(), meta->sourcePath);
-    if (handle == ax::render::kInvalidTexture) {
+    if (handle == stringra::render::kInvalidTexture) {
         if (loggedMissing.insert(id).second) {
-            AX_LOG_ERROR("asset", "failed to upload texture asset {} ({})",
+            STRINGRA_LOG_ERROR("asset", "failed to upload texture asset {} ({})",
                         ToHexId(id), meta->sourcePath);
         }
         return missingTexture;
     }
     textures[id] = handle;
-    AX_LOG_INFO("asset", "loaded texture {} ({}×{})", meta->sourcePath,
+    STRINGRA_LOG_INFO("asset", "loaded texture {} ({}×{})", meta->sourcePath,
                 imported.value().width, imported.value().height);
     return handle;
 }
 
-void GpuResourceCache::EvictAsset(ax::render::IRenderDevice& device,
-                                  ax::AssetId id) {
+void GpuResourceCache::EvictAsset(stringra::render::IRenderDevice& device,
+                                  stringra::AssetId id) {
     if (auto it = textures.find(id); it != textures.end()) {
-        if (it->second != ax::render::kInvalidTexture) device.DestroyTexture(it->second);
+        if (it->second != stringra::render::kInvalidTexture) device.DestroyTexture(it->second);
         textures.erase(it);
     }
     if (auto it = meshes.find(id); it != meshes.end()) {
-        if (it->second.vertexBuffer != ax::render::kInvalidBuffer) {
+        if (it->second.vertexBuffer != stringra::render::kInvalidBuffer) {
             device.DestroyBuffer(it->second.vertexBuffer);
         }
-        if (it->second.indexBuffer != ax::render::kInvalidBuffer) {
+        if (it->second.indexBuffer != stringra::render::kInvalidBuffer) {
             device.DestroyBuffer(it->second.indexBuffer);
         }
         meshes.erase(it);
@@ -425,10 +425,10 @@ void GpuResourceCache::EvictAsset(ax::render::IRenderDevice& device,
     loggedMissing.erase(id);
 }
 
-void GpuResourceCache::ClearAssetCache(ax::render::IRenderDevice& device) {
+void GpuResourceCache::ClearAssetCache(stringra::render::IRenderDevice& device) {
     for (auto& [id, texture] : textures) {
         (void)id;
-        if (texture != ax::render::kInvalidTexture) device.DestroyTexture(texture);
+        if (texture != stringra::render::kInvalidTexture) device.DestroyTexture(texture);
     }
     textures.clear();
 
@@ -438,10 +438,10 @@ void GpuResourceCache::ClearAssetCache(ax::render::IRenderDevice& device) {
             ++it;
             continue;
         }
-        if (it->second.vertexBuffer != ax::render::kInvalidBuffer) {
+        if (it->second.vertexBuffer != stringra::render::kInvalidBuffer) {
             device.DestroyBuffer(it->second.vertexBuffer);
         }
-        if (it->second.indexBuffer != ax::render::kInvalidBuffer) {
+        if (it->second.indexBuffer != stringra::render::kInvalidBuffer) {
             device.DestroyBuffer(it->second.indexBuffer);
         }
         it = meshes.erase(it);
@@ -458,4 +458,4 @@ void GpuResourceCache::ClearAssetCache(ax::render::IRenderDevice& device) {
     loggedMissing.clear();
 }
 
-} // namespace ax::editor
+} // namespace stringra::editor

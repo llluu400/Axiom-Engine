@@ -1,16 +1,16 @@
-#include "ax/logic/ModuleHost.h"
+#include "stringra/logic/ModuleHost.h"
 
-#include "ax/platform/DynamicLibrary.h"
+#include "stringra/platform/DynamicLibrary.h"
 
 #include <cstring>
 #include <utility>
 
-namespace ax::logic {
+namespace stringra::logic {
 
 ModuleHost::~ModuleHost() = default;
 
 Result<std::unique_ptr<ModuleHost>> ModuleHost::Load(const std::string& path) {
-    auto libraryResult = ax::LoadDynamicLibrary(path);
+    auto libraryResult = stringra::LoadDynamicLibrary(path);
     if (!libraryResult.ok()) {
         return libraryResult.error();
     }
@@ -19,31 +19,31 @@ Result<std::unique_ptr<ModuleHost>> ModuleHost::Load(const std::string& path) {
     host->library_ = std::move(libraryResult.value());
     host->path_ = path;
 
-    auto symbol = host->library_->FindSymbol("AxGetModuleDesc");
+    auto symbol = host->library_->FindSymbol("StringraGetModuleDesc");
     if (!symbol.ok()) {
         return MakeError(ErrorCode::ModuleLoadError,
-                         "missing AxGetModuleDesc export", path);
+                         "missing StringraGetModuleDesc export", path);
     }
 
-    AxGetModuleDescFn getDesc = nullptr;
+    StringraGetModuleDescFn getDesc = nullptr;
     static_assert(sizeof(getDesc) == sizeof(void*), "function pointer size mismatch");
     std::memcpy(&getDesc, &symbol.value(), sizeof(getDesc));
     if (getDesc == nullptr) {
-        return MakeError(ErrorCode::ModuleLoadError, "AxGetModuleDesc is null", path);
+        return MakeError(ErrorCode::ModuleLoadError, "StringraGetModuleDesc is null", path);
     }
 
-    const AxModuleDesc* desc = getDesc();
+    const StringraModuleDesc* desc = getDesc();
     if (desc == nullptr) {
         return MakeError(ErrorCode::ModuleLoadError, "module descriptor is null", path);
     }
-    if (desc->abiVersion != AX_MODULE_ABI_VERSION) {
+    if (desc->abiVersion != STRINGRA_MODULE_ABI_VERSION) {
         return MakeError(ErrorCode::ModuleLoadError,
                          "ABI version mismatch (host " +
-                             std::to_string(AX_MODULE_ABI_VERSION) + ", module " +
+                             std::to_string(STRINGRA_MODULE_ABI_VERSION) + ", module " +
                              std::to_string(desc->abiVersion) + ")",
                          path);
     }
-    if (desc->structSize < sizeof(AxModuleDesc)) {
+    if (desc->structSize < sizeof(StringraModuleDesc)) {
         return MakeError(ErrorCode::ModuleLoadError, "module descriptor too small", path);
     }
     if (desc->name == nullptr || desc->name[0] == '\0') {
@@ -64,7 +64,7 @@ std::string_view ModuleHost::Name() const {
                                                       : std::string_view();
 }
 
-void* ModuleHost::CreateInstance(const AxHostApi* host, std::uint64_t entity,
+void* ModuleHost::CreateInstance(const StringraHostApi* host, std::uint64_t entity,
                                  const std::string& propertiesJson) const {
     if (desc_ == nullptr || desc_->createInstance == nullptr) return nullptr;
     try {
@@ -92,4 +92,4 @@ void ModuleHost::UpdateInstance(void* instance, float deltaSeconds) const {
     }
 }
 
-} // namespace ax::logic
+} // namespace stringra::logic

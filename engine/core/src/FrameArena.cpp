@@ -1,9 +1,9 @@
-#include "ax/core/FrameArena.h"
+#include "stringra/core/FrameArena.h"
 
 #include <cassert>
 #include <cstdint>
 
-namespace ax {
+namespace stringra {
 
 FrameArena::FrameArena(std::size_t capacityBytes)
     : buffer_(capacityBytes > 0 ? std::make_unique<std::uint8_t[]>(capacityBytes) : nullptr),
@@ -44,4 +44,4 @@ void* FrameArena::Allocate(std::size_t size, std::size_t alignment) {
     return reinterpret_cast<void*>(aligned);
 }
 
-} // namespace ax
+} // namespace stringra

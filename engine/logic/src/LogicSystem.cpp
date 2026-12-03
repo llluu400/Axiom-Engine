@@ -1,18 +1,18 @@
-#include "ax/logic/LogicSystem.h"
+#include "stringra/logic/LogicSystem.h"
 
-#include "ax/core/Log.h"
-#include "ax/core/Uuid.h"
-#include "ax/logic/ModuleHost.h"
-#include "ax/scene/components/LogicModuleComponent.h"
-#include "ax/scene/components/TransformComponent.h"
+#include "stringra/core/Log.h"
+#include "stringra/core/Uuid.h"
+#include "stringra/logic/ModuleHost.h"
+#include "stringra/scene/components/LogicModuleComponent.h"
+#include "stringra/scene/components/TransformComponent.h"
 
 #include <algorithm>
 #include <filesystem>
 #include <utility>
 
-namespace ax::logic {
+namespace stringra::logic {
 
-LogicSystem::LogicSystem(ax::scene::World& world, std::string moduleDirectory)
+LogicSystem::LogicSystem(stringra::scene::World& world, std::string moduleDirectory)
     : world_(&world), moduleDirectory_(std::move(moduleDirectory)) {
     BuildHostApi();
 }
@@ -23,7 +23,7 @@ LogicSystem::~LogicSystem() {
 }
 
 void LogicSystem::BuildHostApi() {
-    hostApi_.structSize = sizeof(AxHostApi);
+    hostApi_.structSize = sizeof(StringraHostApi);
     hostApi_.user = this;
     hostApi_.log = &LogicSystem::HostLog;
     hostApi_.getTransform = &LogicSystem::HostGetTransform;
@@ -118,13 +118,13 @@ Result<void> LogicSystem::LoadModule(const std::string& moduleName,
 
     auto loaded = ModuleHost::Load(resolved);
     if (!loaded.ok()) {
-        AX_LOG_ERROR("logic", "load module '{}' failed: {}", moduleName,
+        STRINGRA_LOG_ERROR("logic", "load module '{}' failed: {}", moduleName,
                      loaded.error().message);
         return Result<void>(loaded.error());
     }
 
     modules_.emplace(moduleName, std::move(loaded.value()));
-    AX_LOG_INFO("logic", "module '{}' loaded from {}", moduleName, resolved);
+    STRINGRA_LOG_INFO("logic", "module '{}' loaded from {}", moduleName, resolved);
     return Result<void>();
 }
 
@@ -140,7 +140,7 @@ Result<void> LogicSystem::ReloadModule(const std::string& moduleName,
     // 先加载新库再替换；失败时旧模块与实例保持原状。
     auto loaded = ModuleHost::Load(resolved);
     if (!loaded.ok()) {
-        AX_LOG_ERROR("logic", "reload module '{}' failed: {}", moduleName,
+        STRINGRA_LOG_ERROR("logic", "reload module '{}' failed: {}", moduleName,
                      loaded.error().message);
         return Result<void>(loaded.error());
     }
@@ -158,7 +158,7 @@ Result<void> LogicSystem::ReloadModule(const std::string& moduleName,
     }
 
     modules_[moduleName] = std::move(loaded.value());
-    AX_LOG_INFO("logic", "module '{}' reloaded from {}", moduleName, resolved);
+    STRINGRA_LOG_INFO("logic", "module '{}' reloaded from {}", moduleName, resolved);
 
     const auto createResult = CreateInstances();
     if (!createResult.ok()) return createResult;
@@ -183,13 +183,13 @@ bool LogicSystem::HasModule(std::string_view moduleName) const {
 }
 
 Result<void> LogicSystem::CreateInstances() {
-    auto view = world_->Registry().view<ax::scene::LogicModuleComponent>();
+    auto view = world_->Registry().view<stringra::scene::LogicModuleComponent>();
     for (auto handle : view) {
         const auto& component =
-            world_->Registry().get<ax::scene::LogicModuleComponent>(handle);
+            world_->Registry().get<stringra::scene::LogicModuleComponent>(handle);
         if (!component.enabled) continue;
 
-        const auto& uuid = world_->Registry().get<ax::scene::UuidComponent>(handle).uuid;
+        const auto& uuid = world_->Registry().get<stringra::scene::UuidComponent>(handle).uuid;
         const bool exists = std::any_of(
             instances_.begin(), instances_.end(),
             [uuid](const Instance& instance) { return instance.entity == uuid; });
@@ -198,8 +198,8 @@ Result<void> LogicSystem::CreateInstances() {
         if (!HasModule(component.moduleName)) {
             const auto loadResult = LoadModule(component.moduleName);
             if (!loadResult.ok()) {
-                AX_LOG_WARN("logic", "skip entity {}: module '{}' unavailable",
-                            ax::ToHexId(uuid), component.moduleName);
+                STRINGRA_LOG_WARN("logic", "skip entity {}: module '{}' unavailable",
+                            stringra::ToHexId(uuid), component.moduleName);
                 continue;
             }
         }
@@ -210,8 +210,8 @@ Result<void> LogicSystem::CreateInstances() {
         void* instanceHandle = moduleIt->second->CreateInstance(
             &hostApi_, uuid, component.propertiesJson);
         if (instanceHandle == nullptr) {
-            AX_LOG_ERROR("logic", "module '{}' returned null instance for {}",
-                         component.moduleName, ax::ToHexId(uuid));
+            STRINGRA_LOG_ERROR("logic", "module '{}' returned null instance for {}",
+                         component.moduleName, stringra::ToHexId(uuid));
             continue;
         }
         instances_.push_back({instanceHandle, component.moduleName, uuid});
@@ -232,7 +232,7 @@ void LogicSystem::Update(float deltaSeconds) {
 
     for (auto it = instances_.begin(); it != instances_.end();) {
         auto entity = world_->FindByUUID(it->entity);
-        if (!entity.IsValid() || !entity.Has<ax::scene::LogicModuleComponent>()) {
+        if (!entity.IsValid() || !entity.Has<stringra::scene::LogicModuleComponent>()) {
             auto moduleIt = modules_.find(it->moduleName);
             if (moduleIt != modules_.end()) {
                 moduleIt->second->DestroyInstance(it->handle);
@@ -245,7 +245,7 @@ void LogicSystem::Update(float deltaSeconds) {
 
     const auto createResult = CreateInstances();
     if (!createResult.ok()) {
-        AX_LOG_WARN("logic", "create instances after update failed: {}",
+        STRINGRA_LOG_WARN("logic", "create instances after update failed: {}",
                     createResult.error().message);
     }
 }
@@ -305,21 +305,21 @@ void LogicSystem::HostLog(void* user, int level, const char* message) {
     (void)user;
     if (message == nullptr) return;
     switch (level) {
-        case AX_LOG_TRACE: AX_LOG_TRACE("module", "{}", message); break;
-        case AX_LOG_DEBUG: AX_LOG_DEBUG("module", "{}", message); break;
-        case AX_LOG_INFO:  AX_LOG_INFO("module", "{}", message); break;
-        case AX_LOG_WARN:  AX_LOG_WARN("module", "{}", message); break;
-        default:           AX_LOG_ERROR("module", "{}", message); break;
+        case STRINGRA_LOG_TRACE: STRINGRA_LOG_TRACE("module", "{}", message); break;
+        case STRINGRA_LOG_DEBUG: STRINGRA_LOG_DEBUG("module", "{}", message); break;
+        case STRINGRA_LOG_INFO:  STRINGRA_LOG_INFO("module", "{}", message); break;
+        case STRINGRA_LOG_WARN:  STRINGRA_LOG_WARN("module", "{}", message); break;
+        default:           STRINGRA_LOG_ERROR("module", "{}", message); break;
     }
 }
 
 int LogicSystem::HostGetTransform(void* user, std::uint64_t entityUuid,
-                                  AxTransform* out) {
+                                  StringraTransform* out) {
     if (user == nullptr || out == nullptr) return 0;
     auto* system = static_cast<LogicSystem*>(user);
     auto entity = system->world_->FindByUUID(entityUuid);
     if (!entity.IsValid()) return 0;
-    auto* transform = entity.Get<ax::scene::TransformComponent>();
+    auto* transform = entity.Get<stringra::scene::TransformComponent>();
     if (transform == nullptr) return 0;
     out->position = {transform->position.x, transform->position.y, transform->position.z};
     out->rotation[0] = transform->rotation.x;
@@ -331,12 +331,12 @@ int LogicSystem::HostGetTransform(void* user, std::uint64_t entityUuid,
 }
 
 int LogicSystem::HostSetTransform(void* user, std::uint64_t entityUuid,
-                                  const AxTransform* in) {
+                                  const StringraTransform* in) {
     if (user == nullptr || in == nullptr) return 0;
     auto* system = static_cast<LogicSystem*>(user);
     auto entity = system->world_->FindByUUID(entityUuid);
     if (!entity.IsValid()) return 0;
-    auto* transform = entity.Get<ax::scene::TransformComponent>();
+    auto* transform = entity.Get<stringra::scene::TransformComponent>();
     if (transform == nullptr) return 0;
     transform->position = glm::vec3(in->position.x, in->position.y, in->position.z);
     transform->rotation = glm::quat(in->rotation[3], in->rotation[0],
@@ -366,10 +366,10 @@ void LogicSystem::HostStopAudio(void* user, std::uint64_t entityUuid) {
 }
 
 std::uint64_t LogicSystem::HostSpawnEntity(void* user, const char* name) {
-    if (user == nullptr) return ax::kInvalidEntityId;
+    if (user == nullptr) return stringra::kInvalidEntityId;
     auto* system = static_cast<LogicSystem*>(user);
     auto entity = system->world_->CreateEntity(name != nullptr ? name : "Entity");
-    entity.Add<ax::scene::TransformComponent>();
+    entity.Add<stringra::scene::TransformComponent>();
     return entity.uuid;
 }
 
@@ -387,4 +387,4 @@ float LogicSystem::HostGetDeltaTime(void* user) {
     return static_cast<LogicSystem*>(user)->lastDelta_;
 }
 
-} // namespace ax::logic
+} // namespace stringra::logic

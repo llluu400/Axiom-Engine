@@ -1,15 +1,15 @@
-#include "ax/scene/Serialization.h"
-#include "ax/core/Log.h"
-#include "ax/core/Uuid.h"
+#include "stringra/scene/Serialization.h"
+#include "stringra/core/Log.h"
+#include "stringra/core/Uuid.h"
 
-#include "ax/scene/components/Hierarchy.h"
-#include "ax/scene/components/TransformComponent.h"
-#include "ax/scene/components/MeshRendererComponent.h"
-#include "ax/scene/components/LightComponents.h"
-#include "ax/scene/components/CameraComponent.h"
-#include "ax/scene/components/AudioSourceComponent.h"
-#include "ax/scene/components/PhysicsComponents.h"
-#include "ax/scene/components/LogicModuleComponent.h"
+#include "stringra/scene/components/Hierarchy.h"
+#include "stringra/scene/components/TransformComponent.h"
+#include "stringra/scene/components/MeshRendererComponent.h"
+#include "stringra/scene/components/LightComponents.h"
+#include "stringra/scene/components/CameraComponent.h"
+#include "stringra/scene/components/AudioSourceComponent.h"
+#include "stringra/scene/components/PhysicsComponents.h"
+#include "stringra/scene/components/LogicModuleComponent.h"
 
 #include <algorithm>
 #include <filesystem>
@@ -17,7 +17,7 @@
 #include <stdexcept>
 #include <unordered_set>
 
-namespace ax::scene {
+namespace stringra::scene {
 
 using json = nlohmann::json;
 
@@ -30,7 +30,7 @@ using WriteFn = std::function<std::optional<json>(const World&, entt::entity)>;
 
 static const std::unordered_map<std::string, WriteFn> kWriters = {
     // Transform
-    {"ax::scene::TransformComponent", [](const World& w, entt::entity h) -> std::optional<json> {
+    {"stringra::scene::TransformComponent", [](const World& w, entt::entity h) -> std::optional<json> {
         if (auto* c = w.Registry().try_get<TransformComponent>(h)) {
             json j;
             j["position"]  = {c->position.x, c->position.y, c->position.z};
@@ -41,17 +41,17 @@ static const std::unordered_map<std::string, WriteFn> kWriters = {
         return std::nullopt;
     }},
     // MeshRenderer
-    {"ax::scene::MeshRendererComponent", [](const World& w, entt::entity h) -> std::optional<json> {
+    {"stringra::scene::MeshRendererComponent", [](const World& w, entt::entity h) -> std::optional<json> {
         if (auto* c = w.Registry().try_get<MeshRendererComponent>(h)) {
             json j;
-            if (c->meshUuid != 0)     j["mesh"]     = ax::ToHexId(c->meshUuid);
-            if (c->materialUuid != 0) j["material"] = ax::ToHexId(c->materialUuid);
+            if (c->meshUuid != 0)     j["mesh"]     = stringra::ToHexId(c->meshUuid);
+            if (c->materialUuid != 0) j["material"] = stringra::ToHexId(c->materialUuid);
             return j;
         }
         return std::nullopt;
     }},
     // DirectionalLight
-    {"ax::scene::DirectionalLightComponent", [](const World& w, entt::entity h) -> std::optional<json> {
+    {"stringra::scene::DirectionalLightComponent", [](const World& w, entt::entity h) -> std::optional<json> {
         if (auto* c = w.Registry().try_get<DirectionalLightComponent>(h)) {
             json j;
             j["direction"] = {c->direction.x, c->direction.y, c->direction.z};
@@ -62,7 +62,7 @@ static const std::unordered_map<std::string, WriteFn> kWriters = {
         return std::nullopt;
     }},
     // PointLight
-    {"ax::scene::PointLightComponent", [](const World& w, entt::entity h) -> std::optional<json> {
+    {"stringra::scene::PointLightComponent", [](const World& w, entt::entity h) -> std::optional<json> {
         if (auto* c = w.Registry().try_get<PointLightComponent>(h)) {
             json j;
             j["color"]     = {c->color.x, c->color.y, c->color.z};
@@ -73,7 +73,7 @@ static const std::unordered_map<std::string, WriteFn> kWriters = {
         return std::nullopt;
     }},
     // Camera
-    {"ax::scene::CameraComponent", [](const World& w, entt::entity h) -> std::optional<json> {
+    {"stringra::scene::CameraComponent", [](const World& w, entt::entity h) -> std::optional<json> {
         if (auto* c = w.Registry().try_get<CameraComponent>(h)) {
             json j;
             j["orthographic"] = c->orthographic;
@@ -86,10 +86,10 @@ static const std::unordered_map<std::string, WriteFn> kWriters = {
         return std::nullopt;
     }},
     // AudioSource
-    {"ax::scene::AudioSourceComponent", [](const World& w, entt::entity h) -> std::optional<json> {
+    {"stringra::scene::AudioSourceComponent", [](const World& w, entt::entity h) -> std::optional<json> {
         if (auto* c = w.Registry().try_get<AudioSourceComponent>(h)) {
             json j;
-            if (c->clip != 0) j["clip"] = ax::ToHexId(c->clip);
+            if (c->clip != 0) j["clip"] = stringra::ToHexId(c->clip);
             j["playOnStart"] = c->playOnStart;
             j["loop"]        = c->loop;
             j["volume"]      = c->volume;
@@ -102,7 +102,7 @@ static const std::unordered_map<std::string, WriteFn> kWriters = {
         return std::nullopt;
     }},
     // AudioListener（空组件，存在即写出空对象）
-    {"ax::scene::AudioListenerComponent", [](const World& w, entt::entity h) -> std::optional<json> {
+    {"stringra::scene::AudioListenerComponent", [](const World& w, entt::entity h) -> std::optional<json> {
         if (auto* c = w.Registry().try_get<AudioListenerComponent>(h)) {
             json j;
             j["enabled"] = c->enabled;
@@ -111,7 +111,7 @@ static const std::unordered_map<std::string, WriteFn> kWriters = {
         return std::nullopt;
     }},
     // RigidBody
-    {"ax::scene::RigidBodyComponent", [](const World& w, entt::entity h) -> std::optional<json> {
+    {"stringra::scene::RigidBodyComponent", [](const World& w, entt::entity h) -> std::optional<json> {
         if (auto* c = w.Registry().try_get<RigidBodyComponent>(h)) {
             json j;
             j["motion"]      = static_cast<std::uint8_t>(c->motion);
@@ -124,7 +124,7 @@ static const std::unordered_map<std::string, WriteFn> kWriters = {
         return std::nullopt;
     }},
     // Collider
-    {"ax::scene::ColliderComponent", [](const World& w, entt::entity h) -> std::optional<json> {
+    {"stringra::scene::ColliderComponent", [](const World& w, entt::entity h) -> std::optional<json> {
         if (auto* c = w.Registry().try_get<ColliderComponent>(h)) {
             json j;
             j["shape"]       = static_cast<std::uint8_t>(c->shape);
@@ -138,7 +138,7 @@ static const std::unordered_map<std::string, WriteFn> kWriters = {
         return std::nullopt;
     }},
     // LogicModule
-    {"ax::scene::LogicModuleComponent", [](const World& w, entt::entity h) -> std::optional<json> {
+    {"stringra::scene::LogicModuleComponent", [](const World& w, entt::entity h) -> std::optional<json> {
         if (auto* c = w.Registry().try_get<LogicModuleComponent>(h)) {
             json j;
             j["moduleName"]     = c->moduleName;
@@ -152,16 +152,16 @@ static const std::unordered_map<std::string, WriteFn> kWriters = {
 
 // 仅用于输出：固定顺序，保证 JSON 逐字节可重现（AC-13/AC-16）。
 static const std::vector<std::string> kWriterKeys = {
-    "ax::scene::TransformComponent",
-    "ax::scene::MeshRendererComponent",
-    "ax::scene::DirectionalLightComponent",
-    "ax::scene::PointLightComponent",
-    "ax::scene::CameraComponent",
-    "ax::scene::AudioSourceComponent",
-    "ax::scene::AudioListenerComponent",
-    "ax::scene::RigidBodyComponent",
-    "ax::scene::ColliderComponent",
-    "ax::scene::LogicModuleComponent",
+    "stringra::scene::TransformComponent",
+    "stringra::scene::MeshRendererComponent",
+    "stringra::scene::DirectionalLightComponent",
+    "stringra::scene::PointLightComponent",
+    "stringra::scene::CameraComponent",
+    "stringra::scene::AudioSourceComponent",
+    "stringra::scene::AudioListenerComponent",
+    "stringra::scene::RigidBodyComponent",
+    "stringra::scene::ColliderComponent",
+    "stringra::scene::LogicModuleComponent",
 };
 
 // ---------------------------------------------------------------------------
@@ -170,7 +170,7 @@ static const std::vector<std::string> kWriterKeys = {
 using ReadFn = std::function<void(const json&, World&, entt::entity)>;
 
 static const std::unordered_map<std::string, ReadFn> kReaders = {
-    {"ax::scene::TransformComponent", [](const json& j, World& w, entt::entity h) {
+    {"stringra::scene::TransformComponent", [](const json& j, World& w, entt::entity h) {
         TransformComponent c;
         auto& p = j["position"];
         c.position  = glm::vec3(p[0].get<float>(), p[1].get<float>(), p[2].get<float>());
@@ -180,19 +180,19 @@ static const std::unordered_map<std::string, ReadFn> kReaders = {
         c.scale     = glm::vec3(s[0].get<float>(), s[1].get<float>(), s[2].get<float>());
         w.Registry().emplace_or_replace<TransformComponent>(h, c);
     }},
-    {"ax::scene::MeshRendererComponent", [](const json& j, World& w, entt::entity h) {
+    {"stringra::scene::MeshRendererComponent", [](const json& j, World& w, entt::entity h) {
         MeshRendererComponent c;
         if (j.contains("mesh") && !j["mesh"].is_null()) {
-            auto r = ax::ParseHexId(j["mesh"].get<std::string>());
+            auto r = stringra::ParseHexId(j["mesh"].get<std::string>());
             if (r.ok()) c.meshUuid = r.value();
         }
         if (j.contains("material") && !j["material"].is_null()) {
-            auto r = ax::ParseHexId(j["material"].get<std::string>());
+            auto r = stringra::ParseHexId(j["material"].get<std::string>());
             if (r.ok()) c.materialUuid = r.value();
         }
         w.Registry().emplace_or_replace<MeshRendererComponent>(h, c);
     }},
-    {"ax::scene::DirectionalLightComponent", [](const json& j, World& w, entt::entity h) {
+    {"stringra::scene::DirectionalLightComponent", [](const json& j, World& w, entt::entity h) {
         DirectionalLightComponent c;
         auto& d = j["direction"];
         c.direction = glm::vec3(d[0].get<float>(), d[1].get<float>(), d[2].get<float>());
@@ -201,7 +201,7 @@ static const std::unordered_map<std::string, ReadFn> kReaders = {
         c.intensity = j.value("intensity", 1.0f);
         w.Registry().emplace_or_replace<DirectionalLightComponent>(h, c);
     }},
-    {"ax::scene::PointLightComponent", [](const json& j, World& w, entt::entity h) {
+    {"stringra::scene::PointLightComponent", [](const json& j, World& w, entt::entity h) {
         PointLightComponent c;
         auto& col = j["color"];
         c.color     = glm::vec3(col[0].get<float>(), col[1].get<float>(), col[2].get<float>());
@@ -209,7 +209,7 @@ static const std::unordered_map<std::string, ReadFn> kReaders = {
         c.range     = j.value("range", 20.0f);
         w.Registry().emplace_or_replace<PointLightComponent>(h, c);
     }},
-    {"ax::scene::CameraComponent", [](const json& j, World& w, entt::entity h) {
+    {"stringra::scene::CameraComponent", [](const json& j, World& w, entt::entity h) {
         CameraComponent c;
         c.orthographic = j.value("orthographic", false);
         c.fovYDeg      = j.value("fovYDeg", 45.0f);
@@ -218,10 +218,10 @@ static const std::unordered_map<std::string, ReadFn> kReaders = {
         c.farPlane     = j.value("farPlane", 1000.0f);
         w.Registry().emplace_or_replace<CameraComponent>(h, c);
     }},
-    {"ax::scene::AudioSourceComponent", [](const json& j, World& w, entt::entity h) {
+    {"stringra::scene::AudioSourceComponent", [](const json& j, World& w, entt::entity h) {
         AudioSourceComponent c;
         if (j.contains("clip") && j["clip"].is_string()) {
-            auto r = ax::ParseHexId(j["clip"].get<std::string>());
+            auto r = stringra::ParseHexId(j["clip"].get<std::string>());
             if (r.ok()) c.clip = r.value();
         }
         c.playOnStart = j.value("playOnStart", false);
@@ -233,12 +233,12 @@ static const std::unordered_map<std::string, ReadFn> kReaders = {
         c.maxDistance = j.value("maxDistance", 20.0f);
         w.Registry().emplace_or_replace<AudioSourceComponent>(h, c);
     }},
-    {"ax::scene::AudioListenerComponent", [](const json& j, World& w, entt::entity h) {
+    {"stringra::scene::AudioListenerComponent", [](const json& j, World& w, entt::entity h) {
         AudioListenerComponent c;
         c.enabled = j.value("enabled", true);
         w.Registry().emplace_or_replace<AudioListenerComponent>(h, c);
     }},
-    {"ax::scene::RigidBodyComponent", [](const json& j, World& w, entt::entity h) {
+    {"stringra::scene::RigidBodyComponent", [](const json& j, World& w, entt::entity h) {
         RigidBodyComponent c;
         const int motion = j.value("motion", 0);
         if (motion >= 0 && motion <= 2) c.motion = static_cast<BodyMotionType>(motion);
@@ -248,7 +248,7 @@ static const std::unordered_map<std::string, ReadFn> kReaders = {
         c.useGravity  = j.value("useGravity", true);
         w.Registry().emplace_or_replace<RigidBodyComponent>(h, c);
     }},
-    {"ax::scene::ColliderComponent", [](const json& j, World& w, entt::entity h) {
+    {"stringra::scene::ColliderComponent", [](const json& j, World& w, entt::entity h) {
         ColliderComponent c;
         const int shape = j.value("shape", 0);
         if (shape >= 0 && shape <= 2) c.shape = static_cast<ColliderShape>(shape);
@@ -265,7 +265,7 @@ static const std::unordered_map<std::string, ReadFn> kReaders = {
         c.isTrigger = j.value("isTrigger", false);
         w.Registry().emplace_or_replace<ColliderComponent>(h, c);
     }},
-    {"ax::scene::LogicModuleComponent", [](const json& j, World& w, entt::entity h) {
+    {"stringra::scene::LogicModuleComponent", [](const json& j, World& w, entt::entity h) {
         LogicModuleComponent c;
         c.moduleName     = j.value("moduleName", std::string("sample_game_module"));
         c.propertiesJson = j.value("propertiesJson", std::string("{}"));
@@ -279,7 +279,7 @@ json WriteEntityJSON(const World& world, entt::entity handle) {
     json e;
 
     if (auto* u = world.Registry().try_get<UuidComponent>(handle)) {
-        e["uuid"] = ax::ToHexId(u->uuid);
+        e["uuid"] = stringra::ToHexId(u->uuid);
     }
     if (auto* n = world.Registry().try_get<NameComponent>(handle)) {
         e["name"] = n->name;
@@ -291,7 +291,7 @@ json WriteEntityJSON(const World& world, entt::entity handle) {
     }
     if (parentHandle != entt::null) {
         if (auto* u = world.Registry().try_get<UuidComponent>(parentHandle)) {
-            e["parent"] = ax::ToHexId(u->uuid);
+            e["parent"] = stringra::ToHexId(u->uuid);
         }
     }
 
@@ -318,37 +318,37 @@ void CollectSubtree(const World& world, entt::entity handle,
 
 // 读取实体数组；clearWorld=false 为追加模式（撤销/重做恢复）。
 Result<void> ReadEntitiesJSON(const json& in, World& world, bool clearWorld,
-                              std::vector<ax::EntityId>* outRoots) {
+                              std::vector<stringra::EntityId>* outRoots) {
     if (clearWorld) world = World{};
 
     try {
         if (!in.contains("version") || in["version"].get<int>() != 1) {
-            return ax::Error{ax::ErrorCode::ParseError,
+            return stringra::Error{stringra::ErrorCode::ParseError,
                              "Unsupported scene version (expected 1)"};
         }
         if (!in.contains("entities") || !in["entities"].is_array()) {
-            return ax::Error{ax::ErrorCode::ParseError,
+            return stringra::Error{stringra::ErrorCode::ParseError,
                              "Scene missing 'entities' array"};
         }
 
-        std::unordered_map<ax::EntityId, entt::entity> uuidToHandle;
-        std::unordered_set<ax::EntityId> fileUuids;
+        std::unordered_map<stringra::EntityId, entt::entity> uuidToHandle;
+        std::unordered_set<stringra::EntityId> fileUuids;
 
         // Pass 1：创建实体 + 覆盖 UUID 为文件里的值 + 收集映射
         for (const auto& e : in["entities"]) {
             if (!e.contains("uuid")) continue;
-            auto r = ax::ParseHexId(e["uuid"].get<std::string>());
+            auto r = stringra::ParseHexId(e["uuid"].get<std::string>());
             if (!r.ok()) continue;
             auto fileUuid = r.value();
 
             if (fileUuids.count(fileUuid) != 0) {
-                AX_LOG_WARN("scene", "Serialization: duplicate uuid {0} — skipping",
-                            ax::ToHexId(fileUuid));
+                STRINGRA_LOG_WARN("scene", "Serialization: duplicate uuid {0} — skipping",
+                            stringra::ToHexId(fileUuid));
                 continue;
             }
             if (world.FindByUUID(fileUuid).IsValid()) {
-                return ax::Error{ax::ErrorCode::AlreadyExists,
-                                 "Scene entity already exists: " + ax::ToHexId(fileUuid)};
+                return stringra::Error{stringra::ErrorCode::AlreadyExists,
+                                 "Scene entity already exists: " + stringra::ToHexId(fileUuid)};
             }
 
             Entity ent = world.CreateEntity();
@@ -369,7 +369,7 @@ Result<void> ReadEntitiesJSON(const json& in, World& world, bool clearWorld,
         // Pass 2：设置层级（parent 是 UUID hex → 先查快照，再查现有世界）
         for (const auto& e : in["entities"]) {
             if (!e.contains("uuid")) continue;
-            auto r = ax::ParseHexId(e["uuid"].get<std::string>());
+            auto r = stringra::ParseHexId(e["uuid"].get<std::string>());
             if (!r.ok()) continue;
             auto fileUuid = r.value();
             auto it = uuidToHandle.find(fileUuid);
@@ -377,10 +377,10 @@ Result<void> ReadEntitiesJSON(const json& in, World& world, bool clearWorld,
             auto handle = it->second;
 
             if (e.contains("parent") && !e["parent"].is_null()) {
-                auto pr = ax::ParseHexId(e["parent"].get<std::string>());
+                auto pr = stringra::ParseHexId(e["parent"].get<std::string>());
                 if (pr.ok()) {
                     entt::entity parentHandle = entt::null;
-                    ax::EntityId parentUuid = pr.value();
+                    stringra::EntityId parentUuid = pr.value();
                     if (auto pit = uuidToHandle.find(parentUuid);
                         pit != uuidToHandle.end()) {
                         parentHandle = pit->second;
@@ -400,7 +400,7 @@ Result<void> ReadEntitiesJSON(const json& in, World& world, bool clearWorld,
         // Pass 3：读取组件（除了层级/UUID/Name——那些在上两步已经处理了）
         for (const auto& e : in["entities"]) {
             if (!e.contains("uuid")) continue;
-            auto r = ax::ParseHexId(e["uuid"].get<std::string>());
+            auto r = stringra::ParseHexId(e["uuid"].get<std::string>());
             if (!r.ok()) continue;
             auto fileUuid = r.value();
             auto it = uuidToHandle.find(fileUuid);
@@ -412,14 +412,14 @@ Result<void> ReadEntitiesJSON(const json& in, World& world, bool clearWorld,
             for (const auto& [compName, compJson] : e["components"].items()) {
                 auto rit = kReaders.find(compName);
                 if (rit == kReaders.end()) {
-                    AX_LOG_WARN("scene", "Serialization: unknown component '{0}' — skipping", compName);
+                    STRINGRA_LOG_WARN("scene", "Serialization: unknown component '{0}' — skipping", compName);
                     continue;
                 }
                 try {
                     rit->second(compJson, world, handle);
                 } catch (const std::exception& ex) {
-                    AX_LOG_WARN("scene", "Serialization: failed to parse component '{0}' for entity {1}: {2}",
-                            compName, ax::ToHexId(fileUuid), ex.what());
+                    STRINGRA_LOG_WARN("scene", "Serialization: failed to parse component '{0}' for entity {1}: {2}",
+                            compName, stringra::ToHexId(fileUuid), ex.what());
                 }
             }
         }
@@ -429,14 +429,14 @@ Result<void> ReadEntitiesJSON(const json& in, World& world, bool clearWorld,
             outRoots->clear();
             for (const auto& e : in["entities"]) {
                 if (!e.contains("uuid")) continue;
-                auto r = ax::ParseHexId(e["uuid"].get<std::string>());
+                auto r = stringra::ParseHexId(e["uuid"].get<std::string>());
                 if (!r.ok()) continue;
                 const auto fileUuid = r.value();
                 if (uuidToHandle.find(fileUuid) == uuidToHandle.end()) continue;
 
                 bool hasParentInSnapshot = false;
                 if (e.contains("parent") && !e["parent"].is_null()) {
-                    auto pr = ax::ParseHexId(e["parent"].get<std::string>());
+                    auto pr = stringra::ParseHexId(e["parent"].get<std::string>());
                     if (pr.ok() && fileUuids.count(pr.value()) != 0) {
                         hasParentInSnapshot = true;
                     }
@@ -447,7 +447,7 @@ Result<void> ReadEntitiesJSON(const json& in, World& world, bool clearWorld,
 
         return {};
     } catch (const std::exception& ex) {
-        return ax::Error{ax::ErrorCode::ParseError,
+        return stringra::Error{stringra::ErrorCode::ParseError,
                          std::string("WorldFromJSON failed: ") + ex.what()};
     }
 }
@@ -480,10 +480,10 @@ Result<void> WorldFromJSON(const json& in, World& world) {
 }
 
 Result<void> EntitiesToJSON(const World& world,
-                            const std::vector<ax::EntityId>& roots,
+                            const std::vector<stringra::EntityId>& roots,
                             json& out) {
     std::vector<entt::entity> handles;
-    for (const ax::EntityId id : roots) {
+    for (const stringra::EntityId id : roots) {
         const auto entity = world.FindByUUID(id);
         if (!entity.IsValid()) continue;
         CollectSubtree(world, entity.handle, handles);
@@ -500,7 +500,7 @@ Result<void> EntitiesToJSON(const World& world,
 }
 
 Result<void> EntitiesFromJSON(const json& in, World& world,
-                              std::vector<ax::EntityId>* outRoots) {
+                              std::vector<stringra::EntityId>* outRoots) {
     return ReadEntitiesJSON(in, world, false, outRoots);
 }
 
@@ -522,7 +522,7 @@ Result<void> SaveScene(const World& world, std::string_view path) {
             std::error_code ec;
             std::filesystem::create_directories(targetPath.parent_path(), ec);
             if (ec) {
-                return ax::Error{ax::ErrorCode::IoError,
+                return stringra::Error{stringra::ErrorCode::IoError,
                                  "Failed to create scene directory: " + ec.message(),
                                  target};
             }
@@ -530,7 +530,7 @@ Result<void> SaveScene(const World& world, std::string_view path) {
 
         std::ofstream ofs(temp, std::ios::binary);
         if (!ofs.is_open()) {
-            return ax::Error{ax::ErrorCode::IoError,
+            return stringra::Error{stringra::ErrorCode::IoError,
                              "Failed to open file for writing",
                              temp};
         }
@@ -539,12 +539,12 @@ Result<void> SaveScene(const World& world, std::string_view path) {
         if (!ofs) {
             std::error_code ec;
             std::filesystem::remove(temp, ec);
-            return ax::Error{ax::ErrorCode::IoError, "Failed to write scene file", temp};
+            return stringra::Error{stringra::ErrorCode::IoError, "Failed to write scene file", temp};
         }
     } catch (const std::exception& ex) {
         std::error_code ec;
         std::filesystem::remove(temp, ec);
-        return ax::Error{ax::ErrorCode::IoError,
+        return stringra::Error{stringra::ErrorCode::IoError,
                          std::string("SaveScene I/O error: ") + ex.what(),
                          target};
     }
@@ -560,7 +560,7 @@ Result<void> SaveScene(const World& world, std::string_view path) {
         if (ec) {
             std::error_code removeEc;
             std::filesystem::remove(temp, removeEc);
-            return ax::Error{ax::ErrorCode::IoError,
+            return stringra::Error{stringra::ErrorCode::IoError,
                              "Failed to replace scene file: " + ec.message(),
                              target};
         }
@@ -572,7 +572,7 @@ Result<void> LoadScene(World& world, std::string_view path) {
     try {
         std::ifstream ifs(std::string(path), std::ios::binary);
         if (!ifs.is_open()) {
-            return ax::Error{ax::ErrorCode::IoError,
+            return stringra::Error{stringra::ErrorCode::IoError,
                              "Failed to open file for reading",
                              std::string(path)};
         }
@@ -580,10 +580,10 @@ Result<void> LoadScene(World& world, std::string_view path) {
         ifs >> j;
         return WorldFromJSON(j, world);
     } catch (const std::exception& ex) {
-        return ax::Error{ax::ErrorCode::ParseError,
+        return stringra::Error{stringra::ErrorCode::ParseError,
                          std::string("LoadScene parse error: ") + ex.what(),
                          std::string(path)};
     }
 }
 
-} // namespace ax::scene
+} // namespace stringra::scene

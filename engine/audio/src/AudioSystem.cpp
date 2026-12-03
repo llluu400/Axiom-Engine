@@ -1,36 +1,36 @@
 #define MINIAUDIO_IMPLEMENTATION
 #include <miniaudio.h>
 
-#include "ax/audio/AudioSystem.h"
+#include "stringra/audio/AudioSystem.h"
 
-#include "ax/core/Log.h"
-#include "ax/core/Uuid.h"
-#include "ax/scene/components/AudioSourceComponent.h"
-#include "ax/scene/components/CameraComponent.h"
-#include "ax/scene/components/TransformComponent.h"
+#include "stringra/core/Log.h"
+#include "stringra/core/Uuid.h"
+#include "stringra/scene/components/AudioSourceComponent.h"
+#include "stringra/scene/components/CameraComponent.h"
+#include "stringra/scene/components/TransformComponent.h"
 
 #include <algorithm>
 #include <cmath>
 #include <unordered_map>
 
-namespace ax::audio {
+namespace stringra::audio {
 
 namespace {
 
 float ClampVolume(float v) { return std::clamp(v, 0.0f, 1.0f); }
 float ClampPitch(float v) { return std::clamp(v, 0.1f, 4.0f); }
 
-glm::vec3 EntityPosition(ax::scene::World& world, ax::EntityId uuid) {
+glm::vec3 EntityPosition(stringra::scene::World& world, stringra::EntityId uuid) {
     auto entity = world.FindByUUID(uuid);
     if (!entity.IsValid()) return glm::vec3(0.0f);
-    if (auto* t = entity.Get<ax::scene::TransformComponent>()) return t->position;
+    if (auto* t = entity.Get<stringra::scene::TransformComponent>()) return t->position;
     return glm::vec3(0.0f);
 }
 
-glm::quat EntityRotation(ax::scene::World& world, ax::EntityId uuid) {
+glm::quat EntityRotation(stringra::scene::World& world, stringra::EntityId uuid) {
     auto entity = world.FindByUUID(uuid);
     if (!entity.IsValid()) return glm::quat(1, 0, 0, 0);
-    if (auto* t = entity.Get<ax::scene::TransformComponent>()) return t->rotation;
+    if (auto* t = entity.Get<stringra::scene::TransformComponent>()) return t->rotation;
     return glm::quat(1, 0, 0, 0);
 }
 
@@ -39,18 +39,18 @@ glm::quat EntityRotation(ax::scene::World& world, ax::EntityId uuid) {
 struct AudioSystem::Impl {
     struct Voice {
         std::unique_ptr<ma_sound> sound;
-        ax::AssetId clip = 0;
+        stringra::AssetId clip = 0;
         bool        paused = false;
     };
 
-    ax::scene::World* world = nullptr;
+    stringra::scene::World* world = nullptr;
     Desc              desc;
     ma_engine         engine{};
     bool              engineReady = false;
     std::string       lastError;
-    std::unordered_map<ax::EntityId, Voice> voices;
+    std::unordered_map<stringra::EntityId, Voice> voices;
     std::unique_ptr<ma_sound> previewSound;
-    ax::AssetId previewClip = 0;
+    stringra::AssetId previewClip = 0;
 
     ~Impl() {
         if (previewSound) {
@@ -72,18 +72,18 @@ struct AudioSystem::Impl {
         }
     }
 
-    Voice* FindVoice(ax::EntityId uuid) {
+    Voice* FindVoice(stringra::EntityId uuid) {
         auto it = voices.find(uuid);
         return it == voices.end() ? nullptr : &it->second;
     }
 
-    const ax::scene::AudioSourceComponent* GetSource(ax::EntityId uuid) const {
+    const stringra::scene::AudioSourceComponent* GetSource(stringra::EntityId uuid) const {
         auto entity = world->FindByUUID(uuid);
         if (!entity.IsValid()) return nullptr;
-        return entity.Get<ax::scene::AudioSourceComponent>();
+        return entity.Get<stringra::scene::AudioSourceComponent>();
     }
 
-    void ApplyVoiceParameters(Voice& voice, const ax::scene::AudioSourceComponent& source,
+    void ApplyVoiceParameters(Voice& voice, const stringra::scene::AudioSourceComponent& source,
                               const glm::vec3& position) {
         ma_sound_set_volume(voice.sound.get(), ClampVolume(source.volume) * desc.masterVolume);
         ma_sound_set_pitch(voice.sound.get(), ClampPitch(source.pitch));
@@ -103,7 +103,7 @@ struct AudioSystem::Impl {
         const ma_result result = ma_engine_init(&config, &engine);
         if (result != MA_SUCCESS) {
             lastError = "ma_engine_init failed (" + std::to_string(static_cast<int>(result)) + ")";
-            AX_LOG_ERROR("audio", "{}", lastError);
+            STRINGRA_LOG_ERROR("audio", "{}", lastError);
             return false;
         }
         engineReady = true;
@@ -112,17 +112,17 @@ struct AudioSystem::Impl {
 
     void ApplyListener() {
         if (!engineReady) return;
-        ax::EntityId listener = ax::kInvalidEntityId;
-        auto listenerView = world->Registry().view<ax::scene::AudioListenerComponent>();
+        stringra::EntityId listener = stringra::kInvalidEntityId;
+        auto listenerView = world->Registry().view<stringra::scene::AudioListenerComponent>();
         for (auto handle : listenerView) {
-            const auto& uuid = world->Registry().get<ax::scene::UuidComponent>(handle).uuid;
+            const auto& uuid = world->Registry().get<stringra::scene::UuidComponent>(handle).uuid;
             listener = uuid;
             break;
         }
-        if (listener == ax::kInvalidEntityId) {
-            auto cameraView = world->Registry().view<ax::scene::CameraComponent>();
+        if (listener == stringra::kInvalidEntityId) {
+            auto cameraView = world->Registry().view<stringra::scene::CameraComponent>();
             for (auto handle : cameraView) {
-                const auto& uuid = world->Registry().get<ax::scene::UuidComponent>(handle).uuid;
+                const auto& uuid = world->Registry().get<stringra::scene::UuidComponent>(handle).uuid;
                 listener = uuid;
                 break;
             }
@@ -139,9 +139,9 @@ struct AudioSystem::Impl {
     }
 };
 
-AudioSystem::AudioSystem(ax::scene::World& world) : AudioSystem(world, Desc()) {}
+AudioSystem::AudioSystem(stringra::scene::World& world) : AudioSystem(world, Desc()) {}
 
-AudioSystem::AudioSystem(ax::scene::World& world, Desc desc) : impl_(std::make_unique<Impl>()) {
+AudioSystem::AudioSystem(stringra::scene::World& world, Desc desc) : impl_(std::make_unique<Impl>()) {
     impl_->world = &world;
     impl_->desc = std::move(desc);
     impl_->desc.masterVolume = ClampVolume(impl_->desc.masterVolume);
@@ -155,7 +155,7 @@ AudioSystem::~AudioSystem() = default;
 bool AudioSystem::IsValid() const { return impl_->engineReady; }
 std::string AudioSystem::LastError() const { return impl_->lastError; }
 
-Result<void> AudioSystem::Play(ax::EntityId entity) {
+Result<void> AudioSystem::Play(stringra::EntityId entity) {
     if (!impl_->engineReady) {
         return Result<void>(MakeError(ErrorCode::Unsupported, "audio engine not initialized"));
     }
@@ -192,7 +192,7 @@ Result<void> AudioSystem::Play(ax::EntityId entity) {
         if (result != MA_SUCCESS) {
             impl_->lastError = "ma_sound_init_from_file failed (" +
                                std::to_string(static_cast<int>(result)) + "): " + path;
-            AX_LOG_ERROR("audio", "{}", impl_->lastError);
+            STRINGRA_LOG_ERROR("audio", "{}", impl_->lastError);
             return Result<void>(MakeError(ErrorCode::IoError, impl_->lastError));
         }
         ma_sound_set_looping(voice.sound.get(), source->loop ? MA_TRUE : MA_FALSE);
@@ -213,14 +213,14 @@ Result<void> AudioSystem::Play(ax::EntityId entity) {
     return Result<void>();
 }
 
-void AudioSystem::Stop(ax::EntityId entity) {
+void AudioSystem::Stop(stringra::EntityId entity) {
     auto* voice = impl_->FindVoice(entity);
     if (voice == nullptr) return;
     ma_sound_stop(voice->sound.get());
     voice->paused = false;
 }
 
-Result<void> AudioSystem::PlayOneShot(ax::AssetId clip, float volume) {
+Result<void> AudioSystem::PlayOneShot(stringra::AssetId clip, float volume) {
     if (!impl_->engineReady) {
         return Result<void>(MakeError(ErrorCode::Unsupported, "audio engine not initialized"));
     }
@@ -264,14 +264,14 @@ void AudioSystem::StopPreview() {
     impl_->previewClip = 0;
 }
 
-void AudioSystem::Pause(ax::EntityId entity) {
+void AudioSystem::Pause(stringra::EntityId entity) {
     auto* voice = impl_->FindVoice(entity);
     if (voice == nullptr) return;
     ma_sound_stop(voice->sound.get());
     voice->paused = true;
 }
 
-void AudioSystem::Resume(ax::EntityId entity) {
+void AudioSystem::Resume(stringra::EntityId entity) {
     auto* voice = impl_->FindVoice(entity);
     if (voice == nullptr) return;
     if (ma_sound_start(voice->sound.get()) == MA_SUCCESS) voice->paused = false;
@@ -301,15 +301,15 @@ void AudioSystem::ResumeAll() {
 }
 
 void AudioSystem::PlayAllOnStart() {
-    auto view = impl_->world->Registry().view<ax::scene::AudioSourceComponent>();
+    auto view = impl_->world->Registry().view<stringra::scene::AudioSourceComponent>();
     for (auto handle : view) {
-        const auto& source = impl_->world->Registry().get<ax::scene::AudioSourceComponent>(handle);
+        const auto& source = impl_->world->Registry().get<stringra::scene::AudioSourceComponent>(handle);
         if (!source.playOnStart) continue;
-        const auto& uuid = impl_->world->Registry().get<ax::scene::UuidComponent>(handle).uuid;
+        const auto& uuid = impl_->world->Registry().get<stringra::scene::UuidComponent>(handle).uuid;
         auto result = Play(uuid);
         if (!result.ok()) {
-            AX_LOG_WARN("audio", "playOnStart failed for {}: {}",
-                        ax::ToHexId(uuid), result.error().message);
+            STRINGRA_LOG_WARN("audio", "playOnStart failed for {}: {}",
+                        stringra::ToHexId(uuid), result.error().message);
         }
     }
 }
@@ -347,7 +347,7 @@ void AudioSystem::SetMasterVolume(float volume) {
 
 float AudioSystem::MasterVolume() const { return impl_->desc.masterVolume; }
 
-bool AudioSystem::IsPlaying(ax::EntityId entity) const {
+bool AudioSystem::IsPlaying(stringra::EntityId entity) const {
     auto it = impl_->voices.find(entity);
     if (it == impl_->voices.end() || it->second.sound == nullptr) return false;
     if (it->second.paused) return false;
@@ -367,4 +367,4 @@ std::size_t AudioSystem::ActiveVoiceCount() const {
 
 std::size_t AudioSystem::DecodedVoiceCount() const { return impl_->voices.size(); }
 
-} // namespace ax::audio
+} // namespace stringra::audio

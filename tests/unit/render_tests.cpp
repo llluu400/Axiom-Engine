@@ -1,10 +1,10 @@
-#include "ax/math/Math.h"
-#include "ax/render/Camera.h"
-#include "ax/render/Handles.h"
-#include "ax/render/Material.h"
-#include "ax/render/Mesh.h"
-#include "ax/render/RenderTypes.h"
-#include "ax/render/SceneRenderer.h"
+#include "stringra/math/Math.h"
+#include "stringra/render/Camera.h"
+#include "stringra/render/Handles.h"
+#include "stringra/render/Material.h"
+#include "stringra/render/Mesh.h"
+#include "stringra/render/RenderTypes.h"
+#include "stringra/render/SceneRenderer.h"
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
@@ -15,8 +15,8 @@
 #include <cstddef>
 #include <cstdint>
 
-using namespace ax;
-using namespace ax::render;
+using namespace stringra;
+using namespace stringra::render;
 using Catch::Matchers::WithinAbs;
 
 // ===============================================================

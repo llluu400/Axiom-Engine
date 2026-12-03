@@ -1,14 +1,14 @@
-#include "ax/scene/World.h"
-#include "ax/core/Log.h"
-#include "ax/core/Uuid.h"
+#include "stringra/scene/World.h"
+#include "stringra/core/Log.h"
+#include "stringra/core/Uuid.h"
 
-#include "ax/scene/components/Hierarchy.h"
-#include "ax/scene/components/TransformComponent.h"
-#include "ax/scene/components/MeshRendererComponent.h"
-#include "ax/scene/components/LightComponents.h"
-#include "ax/scene/components/CameraComponent.h"
+#include "stringra/scene/components/Hierarchy.h"
+#include "stringra/scene/components/TransformComponent.h"
+#include "stringra/scene/components/MeshRendererComponent.h"
+#include "stringra/scene/components/LightComponents.h"
+#include "stringra/scene/components/CameraComponent.h"
 
-namespace ax::scene {
+namespace stringra::scene {
 
 // ===========================================================================
 // 构造/析构/拷贝
@@ -111,7 +111,7 @@ World& World::operator=(World&& other) noexcept {
 
 Entity World::CreateEntity(std::string name) {
     auto handle = registry_.create();
-    auto uuid   = ax::GenerateEntityId();
+    auto uuid   = stringra::GenerateEntityId();
 
     registry_.emplace<UuidComponent>(handle, UuidComponent{uuid});
     registry_.emplace<ParentComponent>(handle, ParentComponent{entt::null});
@@ -144,7 +144,7 @@ void World::DestroyEntity(Entity e) {
     // 递归销毁子节点（先 detach 每个子节点的 parent）
     if (auto* kids = registry_.try_get<ChildrenComponent>(e.handle)) {
         for (auto kid : kids->children) {
-            Entity child{kid, ax::kInvalidEntityId, this};
+            Entity child{kid, stringra::kInvalidEntityId, this};
             // 查 UUID
             if (auto* u = registry_.try_get<UuidComponent>(kid)) child.uuid = u->uuid;
             DestroyEntity(child);
@@ -171,14 +171,14 @@ void World::ApplyPending() {
 
 void World::SetParent(Entity child, Entity parent) {
     if (!registry_.valid(child.handle)) return;
-    if (parent.uuid != ax::kInvalidEntityId && !registry_.valid(parent.handle)) return;
+    if (parent.uuid != stringra::kInvalidEntityId && !registry_.valid(parent.handle)) return;
 
     // 循环检测：parent 不能是 child 的后代
     if (parent.handle != entt::null) {
         auto current = parent.handle;
         while (current != entt::null) {
             if (current == child.handle) {
-                AX_LOG_WARN("scene", "SetParent: 拒绝循环引用（实体 {0} 不能成为自己的后代）",
+                STRINGRA_LOG_WARN("scene", "SetParent: 拒绝循环引用（实体 {0} 不能成为自己的后代）",
                         child.uuid);
                 return;
             }
@@ -213,13 +213,13 @@ void World::SetParent(Entity child, Entity parent) {
 }
 
 void World::DetachFromParent(Entity child) {
-    SetParent(child, Entity{entt::null, ax::kInvalidEntityId, this});
+    SetParent(child, Entity{entt::null, stringra::kInvalidEntityId, this});
 }
 
 Entity World::GetParent(Entity child) const {
     if (auto* pc = registry_.try_get<ParentComponent>(child.handle)) {
         if (pc->parent != entt::null) {
-            ax::EntityId uuid = ax::kInvalidEntityId;
+            stringra::EntityId uuid = stringra::kInvalidEntityId;
             if (auto* u = registry_.try_get<UuidComponent>(pc->parent)) uuid = u->uuid;
             return Entity{pc->parent, uuid, const_cast<World*>(this)};
         }
@@ -232,7 +232,7 @@ std::vector<Entity> World::GetChildren(Entity parent) const {
     if (auto* cc = registry_.try_get<ChildrenComponent>(parent.handle)) {
         result.reserve(cc->children.size());
         for (auto kid : cc->children) {
-            ax::EntityId uuid = ax::kInvalidEntityId;
+            stringra::EntityId uuid = stringra::kInvalidEntityId;
             if (auto* u = registry_.try_get<UuidComponent>(kid)) uuid = u->uuid;
             result.push_back(Entity{kid, uuid, const_cast<World*>(this)});
         }
@@ -251,7 +251,7 @@ std::size_t World::ChildCount(Entity parent) const {
 // 查询 / 辅助
 // ===========================================================================
 
-Entity World::FindByUUID(ax::EntityId uuid) const {
+Entity World::FindByUUID(stringra::EntityId uuid) const {
     auto it = uuidIndex_.find(uuid);
     if (it == uuidIndex_.end()) return Entity{};
     auto handle = it->second;
@@ -263,11 +263,11 @@ std::size_t World::EntityCount() const {
     return registry_.view<UuidComponent>().size();
 }
 
-void World::RegisterEntity(entt::entity handle, ax::EntityId uuid) {
+void World::RegisterEntity(entt::entity handle, stringra::EntityId uuid) {
     uuidIndex_[uuid] = handle;
 }
 
-void World::UnregisterEntity(ax::EntityId uuid) {
+void World::UnregisterEntity(stringra::EntityId uuid) {
     uuidIndex_.erase(uuid);
 }
 
@@ -275,11 +275,11 @@ void World::ReindexAllUUIDs() {
     uuidIndex_.clear();
     for (auto handle : registry_.view<UuidComponent>()) {
         if (auto* u = registry_.try_get<UuidComponent>(handle)) {
-            if (u->uuid != ax::kInvalidEntityId) {
+            if (u->uuid != stringra::kInvalidEntityId) {
                 uuidIndex_[u->uuid] = handle;
             }
         }
     }
 }
 
-} // namespace ax::scene
+} // namespace stringra::scene

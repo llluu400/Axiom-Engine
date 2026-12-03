@@ -2,98 +2,98 @@
 
 namespace {
 
-ax::Key MapScancode(SDL_Scancode scancode) {
+stringra::Key MapScancode(SDL_Scancode scancode) {
     switch (scancode) {
-    case SDL_SCANCODE_A: return ax::Key::A;
-    case SDL_SCANCODE_B: return ax::Key::B;
-    case SDL_SCANCODE_C: return ax::Key::C;
-    case SDL_SCANCODE_D: return ax::Key::D;
-    case SDL_SCANCODE_E: return ax::Key::E;
-    case SDL_SCANCODE_F: return ax::Key::F;
-    case SDL_SCANCODE_G: return ax::Key::G;
-    case SDL_SCANCODE_H: return ax::Key::H;
-    case SDL_SCANCODE_I: return ax::Key::I;
-    case SDL_SCANCODE_J: return ax::Key::J;
-    case SDL_SCANCODE_K: return ax::Key::K;
-    case SDL_SCANCODE_L: return ax::Key::L;
-    case SDL_SCANCODE_M: return ax::Key::M;
-    case SDL_SCANCODE_N: return ax::Key::N;
-    case SDL_SCANCODE_O: return ax::Key::O;
-    case SDL_SCANCODE_P: return ax::Key::P;
-    case SDL_SCANCODE_Q: return ax::Key::Q;
-    case SDL_SCANCODE_R: return ax::Key::R;
-    case SDL_SCANCODE_S: return ax::Key::S;
-    case SDL_SCANCODE_T: return ax::Key::T;
-    case SDL_SCANCODE_U: return ax::Key::U;
-    case SDL_SCANCODE_V: return ax::Key::V;
-    case SDL_SCANCODE_W: return ax::Key::W;
-    case SDL_SCANCODE_X: return ax::Key::X;
-    case SDL_SCANCODE_Y: return ax::Key::Y;
-    case SDL_SCANCODE_Z: return ax::Key::Z;
+    case SDL_SCANCODE_A: return stringra::Key::A;
+    case SDL_SCANCODE_B: return stringra::Key::B;
+    case SDL_SCANCODE_C: return stringra::Key::C;
+    case SDL_SCANCODE_D: return stringra::Key::D;
+    case SDL_SCANCODE_E: return stringra::Key::E;
+    case SDL_SCANCODE_F: return stringra::Key::F;
+    case SDL_SCANCODE_G: return stringra::Key::G;
+    case SDL_SCANCODE_H: return stringra::Key::H;
+    case SDL_SCANCODE_I: return stringra::Key::I;
+    case SDL_SCANCODE_J: return stringra::Key::J;
+    case SDL_SCANCODE_K: return stringra::Key::K;
+    case SDL_SCANCODE_L: return stringra::Key::L;
+    case SDL_SCANCODE_M: return stringra::Key::M;
+    case SDL_SCANCODE_N: return stringra::Key::N;
+    case SDL_SCANCODE_O: return stringra::Key::O;
+    case SDL_SCANCODE_P: return stringra::Key::P;
+    case SDL_SCANCODE_Q: return stringra::Key::Q;
+    case SDL_SCANCODE_R: return stringra::Key::R;
+    case SDL_SCANCODE_S: return stringra::Key::S;
+    case SDL_SCANCODE_T: return stringra::Key::T;
+    case SDL_SCANCODE_U: return stringra::Key::U;
+    case SDL_SCANCODE_V: return stringra::Key::V;
+    case SDL_SCANCODE_W: return stringra::Key::W;
+    case SDL_SCANCODE_X: return stringra::Key::X;
+    case SDL_SCANCODE_Y: return stringra::Key::Y;
+    case SDL_SCANCODE_Z: return stringra::Key::Z;
 
-    case SDL_SCANCODE_0: return ax::Key::Num0;
-    case SDL_SCANCODE_1: return ax::Key::Num1;
-    case SDL_SCANCODE_2: return ax::Key::Num2;
-    case SDL_SCANCODE_3: return ax::Key::Num3;
-    case SDL_SCANCODE_4: return ax::Key::Num4;
-    case SDL_SCANCODE_5: return ax::Key::Num5;
-    case SDL_SCANCODE_6: return ax::Key::Num6;
-    case SDL_SCANCODE_7: return ax::Key::Num7;
-    case SDL_SCANCODE_8: return ax::Key::Num8;
-    case SDL_SCANCODE_9: return ax::Key::Num9;
+    case SDL_SCANCODE_0: return stringra::Key::Num0;
+    case SDL_SCANCODE_1: return stringra::Key::Num1;
+    case SDL_SCANCODE_2: return stringra::Key::Num2;
+    case SDL_SCANCODE_3: return stringra::Key::Num3;
+    case SDL_SCANCODE_4: return stringra::Key::Num4;
+    case SDL_SCANCODE_5: return stringra::Key::Num5;
+    case SDL_SCANCODE_6: return stringra::Key::Num6;
+    case SDL_SCANCODE_7: return stringra::Key::Num7;
+    case SDL_SCANCODE_8: return stringra::Key::Num8;
+    case SDL_SCANCODE_9: return stringra::Key::Num9;
 
-    case SDL_SCANCODE_F1: return ax::Key::F1;
-    case SDL_SCANCODE_F2: return ax::Key::F2;
-    case SDL_SCANCODE_F3: return ax::Key::F3;
-    case SDL_SCANCODE_F4: return ax::Key::F4;
-    case SDL_SCANCODE_F5: return ax::Key::F5;
-    case SDL_SCANCODE_F6: return ax::Key::F6;
-    case SDL_SCANCODE_F7: return ax::Key::F7;
-    case SDL_SCANCODE_F8: return ax::Key::F8;
-    case SDL_SCANCODE_F9: return ax::Key::F9;
-    case SDL_SCANCODE_F10: return ax::Key::F10;
-    case SDL_SCANCODE_F11: return ax::Key::F11;
-    case SDL_SCANCODE_F12: return ax::Key::F12;
+    case SDL_SCANCODE_F1: return stringra::Key::F1;
+    case SDL_SCANCODE_F2: return stringra::Key::F2;
+    case SDL_SCANCODE_F3: return stringra::Key::F3;
+    case SDL_SCANCODE_F4: return stringra::Key::F4;
+    case SDL_SCANCODE_F5: return stringra::Key::F5;
+    case SDL_SCANCODE_F6: return stringra::Key::F6;
+    case SDL_SCANCODE_F7: return stringra::Key::F7;
+    case SDL_SCANCODE_F8: return stringra::Key::F8;
+    case SDL_SCANCODE_F9: return stringra::Key::F9;
+    case SDL_SCANCODE_F10: return stringra::Key::F10;
+    case SDL_SCANCODE_F11: return stringra::Key::F11;
+    case SDL_SCANCODE_F12: return stringra::Key::F12;
 
-    case SDL_SCANCODE_ESCAPE: return ax::Key::Escape;
-    case SDL_SCANCODE_SPACE: return ax::Key::Space;
-    case SDL_SCANCODE_RETURN: return ax::Key::Enter;
-    case SDL_SCANCODE_TAB: return ax::Key::Tab;
-    case SDL_SCANCODE_BACKSPACE: return ax::Key::Backspace;
-    case SDL_SCANCODE_DELETE: return ax::Key::Delete;
-    case SDL_SCANCODE_INSERT: return ax::Key::Insert;
-    case SDL_SCANCODE_HOME: return ax::Key::Home;
-    case SDL_SCANCODE_END: return ax::Key::End;
-    case SDL_SCANCODE_PAGEUP: return ax::Key::PageUp;
-    case SDL_SCANCODE_PAGEDOWN: return ax::Key::PageDown;
-    case SDL_SCANCODE_LEFT: return ax::Key::Left;
-    case SDL_SCANCODE_RIGHT: return ax::Key::Right;
-    case SDL_SCANCODE_UP: return ax::Key::Up;
-    case SDL_SCANCODE_DOWN: return ax::Key::Down;
+    case SDL_SCANCODE_ESCAPE: return stringra::Key::Escape;
+    case SDL_SCANCODE_SPACE: return stringra::Key::Space;
+    case SDL_SCANCODE_RETURN: return stringra::Key::Enter;
+    case SDL_SCANCODE_TAB: return stringra::Key::Tab;
+    case SDL_SCANCODE_BACKSPACE: return stringra::Key::Backspace;
+    case SDL_SCANCODE_DELETE: return stringra::Key::Delete;
+    case SDL_SCANCODE_INSERT: return stringra::Key::Insert;
+    case SDL_SCANCODE_HOME: return stringra::Key::Home;
+    case SDL_SCANCODE_END: return stringra::Key::End;
+    case SDL_SCANCODE_PAGEUP: return stringra::Key::PageUp;
+    case SDL_SCANCODE_PAGEDOWN: return stringra::Key::PageDown;
+    case SDL_SCANCODE_LEFT: return stringra::Key::Left;
+    case SDL_SCANCODE_RIGHT: return stringra::Key::Right;
+    case SDL_SCANCODE_UP: return stringra::Key::Up;
+    case SDL_SCANCODE_DOWN: return stringra::Key::Down;
 
     case SDL_SCANCODE_LSHIFT:
-    case SDL_SCANCODE_RSHIFT: return ax::Key::Shift;
+    case SDL_SCANCODE_RSHIFT: return stringra::Key::Shift;
     case SDL_SCANCODE_LCTRL:
-    case SDL_SCANCODE_RCTRL: return ax::Key::Ctrl;
+    case SDL_SCANCODE_RCTRL: return stringra::Key::Ctrl;
     case SDL_SCANCODE_LALT:
-    case SDL_SCANCODE_RALT: return ax::Key::Alt;
+    case SDL_SCANCODE_RALT: return stringra::Key::Alt;
 
-    default: return ax::Key::Unknown;
+    default: return stringra::Key::Unknown;
     }
 }
 
-ax::MouseButton MapMouseButton(int sdlButton) {
+stringra::MouseButton MapMouseButton(int sdlButton) {
     switch (sdlButton) {
-    case SDL_BUTTON_LEFT: return ax::MouseButton::Left;
-    case SDL_BUTTON_RIGHT: return ax::MouseButton::Right;
-    case SDL_BUTTON_MIDDLE: return ax::MouseButton::Middle;
-    default: return ax::MouseButton::Count;
+    case SDL_BUTTON_LEFT: return stringra::MouseButton::Left;
+    case SDL_BUTTON_RIGHT: return stringra::MouseButton::Right;
+    case SDL_BUTTON_MIDDLE: return stringra::MouseButton::Middle;
+    default: return stringra::MouseButton::Count;
     }
 }
 
 } // namespace
 
-namespace ax {
+namespace stringra {
 
 std::string_view ToString(Key key) {
     switch (key) {
@@ -138,9 +138,9 @@ std::string_view ToString(Key key) {
     return "Unknown";
 }
 
-} // namespace ax
+} // namespace stringra
 
-namespace ax::sdl3 {
+namespace stringra::sdl3 {
 
 void SdlInput::BeginFrame() {
     state_.keysPressed.fill(false);
@@ -247,4 +247,4 @@ bool SdlInput::WasMouseReleased(MouseButton button) const {
     return state_.mouseReleased[static_cast<std::size_t>(button)];
 }
 
-} // namespace ax::sdl3
+} // namespace stringra::sdl3

@@ -1,10 +1,10 @@
-#include "ax/core/Log.h"
-#include "ax/core/Path.h"
-#include "ax/render/IRenderDevice.h"
-#include "ax/render/RenderTypes.h"
-#include "ax/render_d3d11/D3D11Device.h"
-#include "ax/render_d3d11/D3D11ShaderCompiler.h"
-#include "ax/render_d3d11/D3D11Utils.h"
+#include "stringra/core/Log.h"
+#include "stringra/core/Path.h"
+#include "stringra/render/IRenderDevice.h"
+#include "stringra/render/RenderTypes.h"
+#include "stringra/render_d3d11/D3D11Device.h"
+#include "stringra/render_d3d11/D3D11ShaderCompiler.h"
+#include "stringra/render_d3d11/D3D11Utils.h"
 
 #include <d3d11.h>
 #include <d3dcompiler.h>
@@ -23,7 +23,7 @@
 #include <utility>
 #include <vector>
 
-namespace ax::render_d3d11 {
+namespace stringra::render_d3d11 {
 
 // ===============================================================
 // 内部辅助
@@ -37,55 +37,55 @@ T* NextHandle() {
     return reinterpret_cast<T*>(static_cast<std::uintptr_t>(counter.fetch_add(1)));
 }
 
-// 把 ax::PrimitiveTopology 映射到 D3D11_PRIMITIVE_TOPOLOGY
-D3D11_PRIMITIVE_TOPOLOGY ToD3DTopology(ax::render::PrimitiveTopology t) {
+// 把 stringra::PrimitiveTopology 映射到 D3D11_PRIMITIVE_TOPOLOGY
+D3D11_PRIMITIVE_TOPOLOGY ToD3DTopology(stringra::render::PrimitiveTopology t) {
     switch (t) {
-    case ax::render::PrimitiveTopology::PointList:     return D3D11_PRIMITIVE_TOPOLOGY_POINTLIST;
-    case ax::render::PrimitiveTopology::LineList:      return D3D11_PRIMITIVE_TOPOLOGY_LINELIST;
-    case ax::render::PrimitiveTopology::LineStrip:     return D3D11_PRIMITIVE_TOPOLOGY_LINESTRIP;
-    case ax::render::PrimitiveTopology::TriangleList:  return D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST;
-    case ax::render::PrimitiveTopology::TriangleStrip: return D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP;
+    case stringra::render::PrimitiveTopology::PointList:     return D3D11_PRIMITIVE_TOPOLOGY_POINTLIST;
+    case stringra::render::PrimitiveTopology::LineList:      return D3D11_PRIMITIVE_TOPOLOGY_LINELIST;
+    case stringra::render::PrimitiveTopology::LineStrip:     return D3D11_PRIMITIVE_TOPOLOGY_LINESTRIP;
+    case stringra::render::PrimitiveTopology::TriangleList:  return D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST;
+    case stringra::render::PrimitiveTopology::TriangleStrip: return D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP;
     }
     return D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST;
 }
 
-DXGI_FORMAT ToDXGIFormat(ax::render::TextureFormat f) {
+DXGI_FORMAT ToDXGIFormat(stringra::render::TextureFormat f) {
     switch (f) {
-    case ax::render::TextureFormat::RGBA8:        return DXGI_FORMAT_R8G8B8A8_UNORM;
-    case ax::render::TextureFormat::R32Float:     return DXGI_FORMAT_R32_FLOAT;
-    case ax::render::TextureFormat::DepthStencil:  return DXGI_FORMAT_D24_UNORM_S8_UINT;
-    case ax::render::TextureFormat::Unknown:       return DXGI_FORMAT_UNKNOWN;
+    case stringra::render::TextureFormat::RGBA8:        return DXGI_FORMAT_R8G8B8A8_UNORM;
+    case stringra::render::TextureFormat::R32Float:     return DXGI_FORMAT_R32_FLOAT;
+    case stringra::render::TextureFormat::DepthStencil:  return DXGI_FORMAT_D24_UNORM_S8_UINT;
+    case stringra::render::TextureFormat::Unknown:       return DXGI_FORMAT_UNKNOWN;
     }
     return DXGI_FORMAT_UNKNOWN;
 }
 
-D3D11_CULL_MODE ToD3DCullMode(ax::render::CullMode m) {
+D3D11_CULL_MODE ToD3DCullMode(stringra::render::CullMode m) {
     switch (m) {
-    case ax::render::CullMode::None:  return D3D11_CULL_NONE;
-    case ax::render::CullMode::Front: return D3D11_CULL_FRONT;
-    case ax::render::CullMode::Back:  return D3D11_CULL_BACK;
+    case stringra::render::CullMode::None:  return D3D11_CULL_NONE;
+    case stringra::render::CullMode::Front: return D3D11_CULL_FRONT;
+    case stringra::render::CullMode::Back:  return D3D11_CULL_BACK;
     }
     return D3D11_CULL_BACK;
 }
 
-D3D11_FILL_MODE ToD3DFillMode(ax::render::FillMode m) {
+D3D11_FILL_MODE ToD3DFillMode(stringra::render::FillMode m) {
     switch (m) {
-    case ax::render::FillMode::Solid:     return D3D11_FILL_SOLID;
-    case ax::render::FillMode::Wireframe: return D3D11_FILL_WIREFRAME;
+    case stringra::render::FillMode::Solid:     return D3D11_FILL_SOLID;
+    case stringra::render::FillMode::Wireframe: return D3D11_FILL_WIREFRAME;
     }
     return D3D11_FILL_SOLID;
 }
 
-D3D11_COMPARISON_FUNC ToD3DCompare(ax::render::DepthCompare c) {
+D3D11_COMPARISON_FUNC ToD3DCompare(stringra::render::DepthCompare c) {
     switch (c) {
-    case ax::render::DepthCompare::Never:        return D3D11_COMPARISON_NEVER;
-    case ax::render::DepthCompare::Less:         return D3D11_COMPARISON_LESS;
-    case ax::render::DepthCompare::Equal:        return D3D11_COMPARISON_EQUAL;
-    case ax::render::DepthCompare::LessEqual:    return D3D11_COMPARISON_LESS_EQUAL;
-    case ax::render::DepthCompare::Greater:      return D3D11_COMPARISON_GREATER;
-    case ax::render::DepthCompare::NotEqual:     return D3D11_COMPARISON_NOT_EQUAL;
-    case ax::render::DepthCompare::GreaterEqual: return D3D11_COMPARISON_GREATER_EQUAL;
-    case ax::render::DepthCompare::Always:       return D3D11_COMPARISON_ALWAYS;
+    case stringra::render::DepthCompare::Never:        return D3D11_COMPARISON_NEVER;
+    case stringra::render::DepthCompare::Less:         return D3D11_COMPARISON_LESS;
+    case stringra::render::DepthCompare::Equal:        return D3D11_COMPARISON_EQUAL;
+    case stringra::render::DepthCompare::LessEqual:    return D3D11_COMPARISON_LESS_EQUAL;
+    case stringra::render::DepthCompare::Greater:      return D3D11_COMPARISON_GREATER;
+    case stringra::render::DepthCompare::NotEqual:     return D3D11_COMPARISON_NOT_EQUAL;
+    case stringra::render::DepthCompare::GreaterEqual: return D3D11_COMPARISON_GREATER_EQUAL;
+    case stringra::render::DepthCompare::Always:       return D3D11_COMPARISON_ALWAYS;
     }
     return D3D11_COMPARISON_LESS;
 }
@@ -114,67 +114,67 @@ struct PipelineState {
 // D3D11 实现类
 // ===============================================================
 
-class D3D11RenderDevice : public ax::render::IRenderDevice {
+class D3D11RenderDevice : public stringra::render::IRenderDevice {
 public:
-    explicit D3D11RenderDevice(const ax::render::RenderDeviceDesc& desc);
+    explicit D3D11RenderDevice(const stringra::render::RenderDeviceDesc& desc);
     ~D3D11RenderDevice() override;
 
     // ---- IRenderDevice ----
     std::string_view GetBackendName() const override { return "D3D11"; }
     bool IsWarp() const override { return warpEnabled_; }
 
-    ax::Result<ax::render::BufferHandle> CreateBuffer(
-        const ax::render::BufferDesc& desc, const void* initialData) override;
-    ax::Result<ax::render::TextureHandle> CreateTexture2D(
-        const ax::render::TextureDesc& desc, const void* initialData,
+    stringra::Result<stringra::render::BufferHandle> CreateBuffer(
+        const stringra::render::BufferDesc& desc, const void* initialData) override;
+    stringra::Result<stringra::render::TextureHandle> CreateTexture2D(
+        const stringra::render::TextureDesc& desc, const void* initialData,
         std::size_t initialRowPitch) override;
-    ax::Result<ax::render::SamplerHandle> CreateSampler(
-        const ax::render::SamplerDesc& desc) override;
-    ax::Result<ax::render::PipelineHandle> CreatePipeline(
-        const ax::render::PipelineDesc& desc) override;
+    stringra::Result<stringra::render::SamplerHandle> CreateSampler(
+        const stringra::render::SamplerDesc& desc) override;
+    stringra::Result<stringra::render::PipelineHandle> CreatePipeline(
+        const stringra::render::PipelineDesc& desc) override;
 
-    ax::Result<ax::render::RenderTargetHandle> CreateRenderTarget(
-        ax::render::TextureHandle colorTexture,
-        ax::render::TextureHandle depthTexture,
+    stringra::Result<stringra::render::RenderTargetHandle> CreateRenderTarget(
+        stringra::render::TextureHandle colorTexture,
+        stringra::render::TextureHandle depthTexture,
         std::string_view debugName) override;
 
-    void DestroyBuffer(ax::render::BufferHandle handle) override;
-    void DestroyTexture(ax::render::TextureHandle handle) override;
-    void DestroySampler(ax::render::SamplerHandle handle) override;
-    void DestroyPipeline(ax::render::PipelineHandle handle) override;
-    void DestroyRenderTarget(ax::render::RenderTargetHandle handle) override;
+    void DestroyBuffer(stringra::render::BufferHandle handle) override;
+    void DestroyTexture(stringra::render::TextureHandle handle) override;
+    void DestroySampler(stringra::render::SamplerHandle handle) override;
+    void DestroyPipeline(stringra::render::PipelineHandle handle) override;
+    void DestroyRenderTarget(stringra::render::RenderTargetHandle handle) override;
 
     void BeginFrame() override;
     void EndFrame() override;
     void Present() override;
-    void BindRenderTarget(ax::render::RenderTargetHandle rt) override;
+    void BindRenderTarget(stringra::render::RenderTargetHandle rt) override;
     void BindBackbuffer() override;
-    ax::Result<void> Resize(std::uint32_t w, std::uint32_t h) override;
+    stringra::Result<void> Resize(std::uint32_t w, std::uint32_t h) override;
 
-    void SetPipeline(ax::render::PipelineHandle pipeline) override;
+    void SetPipeline(stringra::render::PipelineHandle pipeline) override;
     void SetViewport(float x, float y, float w, float h, float minZ, float maxZ) override;
     void SetScissor(std::int32_t left, std::int32_t top, std::int32_t right, std::int32_t bottom) override;
-    void SetVertexBuffer(ax::render::BufferHandle buffer, std::size_t offset) override;
-    void SetIndexBuffer(ax::render::BufferHandle buffer, std::size_t offset,
-                        ax::render::IndexFormat format) override;
-    void SetConstantBuffer(std::uint32_t slot, ax::render::BufferHandle buffer) override;
-    void SetShaderResource(std::uint32_t slot, ax::render::TextureHandle texture) override;
-    void SetSampler(std::uint32_t slot, ax::render::SamplerHandle sampler) override;
+    void SetVertexBuffer(stringra::render::BufferHandle buffer, std::size_t offset) override;
+    void SetIndexBuffer(stringra::render::BufferHandle buffer, std::size_t offset,
+                        stringra::render::IndexFormat format) override;
+    void SetConstantBuffer(std::uint32_t slot, stringra::render::BufferHandle buffer) override;
+    void SetShaderResource(std::uint32_t slot, stringra::render::TextureHandle texture) override;
+    void SetSampler(std::uint32_t slot, stringra::render::SamplerHandle sampler) override;
     void ClearBackbuffer(float r, float g, float b, float a, float depth) override;
     void Draw(std::uint32_t vertexCount, std::uint32_t firstVertex) override;
     void DrawIndexed(std::uint32_t indexCount, std::uint32_t firstIndex,
                      std::int32_t vertexOffset) override;
 
-    void SetBufferDebugName(ax::render::BufferHandle handle, std::string_view name) override;
-    void SetTextureDebugName(ax::render::TextureHandle handle, std::string_view name) override;
-    ax::Result<ax::render::PixelColor> ReadRenderTargetPixel(
-        ax::render::RenderTargetHandle rt, std::uint32_t x, std::uint32_t y) override;
-    void* GetNativeTextureView(ax::render::TextureHandle handle) override;
+    void SetBufferDebugName(stringra::render::BufferHandle handle, std::string_view name) override;
+    void SetTextureDebugName(stringra::render::TextureHandle handle, std::string_view name) override;
+    stringra::Result<stringra::render::PixelColor> ReadRenderTargetPixel(
+        stringra::render::RenderTargetHandle rt, std::uint32_t x, std::uint32_t y) override;
+    void* GetNativeTextureView(stringra::render::TextureHandle handle) override;
     void* GetNativeDevice() override { return device_.Get(); }
     void* GetNativeContext() override { return context_.Get(); }
 
     // ---- 内部 ----
-    ax::Result<void> Initialize();
+    stringra::Result<void> Initialize();
 
 private:
     // 底层 D3D 对象
@@ -191,7 +191,7 @@ private:
     Microsoft::WRL::ComPtr<ID3D11DepthStencilView>      depthStencilView_;
 
     // desc 拷贝
-    ax::render::RenderDeviceDesc desc_;
+    stringra::render::RenderDeviceDesc desc_;
     bool                         warpEnabled_ = false;
     bool                         debugLayerEnabled_ = false;
 
@@ -206,7 +206,7 @@ private:
     struct RenderTargetState {
         Microsoft::WRL::ComPtr<ID3D11RenderTargetView>   rtv;
         Microsoft::WRL::ComPtr<ID3D11DepthStencilView>   dsv;
-        ax::render::TextureHandle                        colorTexture = ax::render::kInvalidTexture;
+        stringra::render::TextureHandle                        colorTexture = stringra::render::kInvalidTexture;
         std::uint32_t                                    width  = 0;
         std::uint32_t                                    height = 0;
     };
@@ -229,7 +229,7 @@ private:
 // 实现
 // ===============================================================
 
-D3D11RenderDevice::D3D11RenderDevice(const ax::render::RenderDeviceDesc& desc)
+D3D11RenderDevice::D3D11RenderDevice(const stringra::render::RenderDeviceDesc& desc)
     : desc_(desc) {}
 
 D3D11RenderDevice::~D3D11RenderDevice() {
@@ -258,7 +258,7 @@ D3D11RenderDevice::~D3D11RenderDevice() {
     dxgiFactory_.Reset();
 }
 
-ax::Result<void> D3D11RenderDevice::Initialize() {
+stringra::Result<void> D3D11RenderDevice::Initialize() {
     // -----------------------------------------------------------
     // 1. 选 adapter
     // -----------------------------------------------------------
@@ -288,9 +288,9 @@ ax::Result<void> D3D11RenderDevice::Initialize() {
             &context_);
 
         if (SUCCEEDED(hr)) {
-            AX_LOG_INFO("render_d3d11", "D3D11 HARDWARE device created (FL 0x{:04X})", featureLevel);
+            STRINGRA_LOG_INFO("render_d3d11", "D3D11 HARDWARE device created (FL 0x{:04X})", featureLevel);
         } else {
-            AX_LOG_WARN("render_d3d11",
+            STRINGRA_LOG_WARN("render_d3d11",
                 "D3D11 HARDWARE failed (0x{:08X}), falling back to WARP", hr);
         }
     }
@@ -313,11 +313,11 @@ ax::Result<void> D3D11RenderDevice::Initialize() {
             &context_);
 
         if (FAILED(hr)) {
-            return ax::MakeError(ax::ErrorCode::GpuError,
+            return stringra::MakeError(stringra::ErrorCode::GpuError,
                 fmt::format("D3D11 WARP failed (0x{:08X})", hr),
                 "D3D11CreateDevice WARP");
         }
-        AX_LOG_INFO("render_d3d11", "D3D11 WARP device created (FL 0x{:04X})", featureLevel);
+        STRINGRA_LOG_INFO("render_d3d11", "D3D11 WARP device created (FL 0x{:04X})", featureLevel);
     }
 
     // -----------------------------------------------------------
@@ -346,34 +346,34 @@ ax::Result<void> D3D11RenderDevice::Initialize() {
     hr = device_->QueryInterface(__uuidof(IDXGIDevice),
                                 reinterpret_cast<void**>(dxgiDevice.GetAddressOf()));
     if (FAILED(hr)) {
-        return ax::MakeError(ax::ErrorCode::GpuError,
+        return stringra::MakeError(stringra::ErrorCode::GpuError,
             "QueryInterface IDXGIDevice failed", "D3D11RenderDevice::Initialize");
     }
 
     hr = dxgiDevice->GetParent(__uuidof(IDXGIAdapter),
                                reinterpret_cast<void**>(dxgiAdapter_.GetAddressOf()));
     if (FAILED(hr)) {
-        return ax::MakeError(ax::ErrorCode::GpuError,
+        return stringra::MakeError(stringra::ErrorCode::GpuError,
             "GetParent IDXGIAdapter failed", "D3D11RenderDevice::Initialize");
     }
 
     hr = dxgiAdapter_->GetParent(__uuidof(IDXGIFactory),
                                  reinterpret_cast<void**>(dxgiFactory_.GetAddressOf()));
     if (FAILED(hr)) {
-        return ax::MakeError(ax::ErrorCode::GpuError,
+        return stringra::MakeError(stringra::ErrorCode::GpuError,
             "GetParent IDXGIFactory failed", "D3D11RenderDevice::Initialize");
     }
 
     if (desc_.nativeWindow != nullptr) {
         hr = dxgiFactory_->CreateSwapChain(device_.Get(), &scd, &swapChain_);
         if (FAILED(hr)) {
-            return ax::MakeError(ax::ErrorCode::GpuError,
+            return stringra::MakeError(stringra::ErrorCode::GpuError,
                 fmt::format("CreateSwapChain failed (0x{:08X})", hr),
                 "D3D11RenderDevice::Initialize");
         }
-        AX_LOG_INFO("render_d3d11", "swap chain created: {}x{}", width, height);
+        STRINGRA_LOG_INFO("render_d3d11", "swap chain created: {}x{}", width, height);
     } else {
-        AX_LOG_INFO("render_d3d11", "headless mode: no swap chain (render targets only)");
+        STRINGRA_LOG_INFO("render_d3d11", "headless mode: no swap chain (render targets only)");
     }
 
     // -----------------------------------------------------------
@@ -383,13 +383,13 @@ ax::Result<void> D3D11RenderDevice::Initialize() {
         hr = swapChain_->GetBuffer(0, __uuidof(ID3D11Texture2D),
                                    reinterpret_cast<void**>(backbuffer_.GetAddressOf()));
         if (FAILED(hr)) {
-            return ax::MakeError(ax::ErrorCode::GpuError,
+            return stringra::MakeError(stringra::ErrorCode::GpuError,
                 "GetBuffer backbuffer failed", "Initialize");
         }
 
         hr = device_->CreateRenderTargetView(backbuffer_.Get(), nullptr, &renderTargetView_);
         if (FAILED(hr)) {
-            return ax::MakeError(ax::ErrorCode::GpuError,
+            return stringra::MakeError(stringra::ErrorCode::GpuError,
                 "CreateRenderTargetView failed", "Initialize");
         }
 
@@ -406,23 +406,23 @@ ax::Result<void> D3D11RenderDevice::Initialize() {
 
         hr = device_->CreateTexture2D(&depthDesc, nullptr, &depthStencilTexture_);
         if (FAILED(hr)) {
-            return ax::MakeError(ax::ErrorCode::GpuError,
+            return stringra::MakeError(stringra::ErrorCode::GpuError,
                 "CreateTexture2D depth stencil failed", "Initialize");
         }
 
         hr = device_->CreateDepthStencilView(depthStencilTexture_.Get(), nullptr,
                                              &depthStencilView_);
         if (FAILED(hr)) {
-            return ax::MakeError(ax::ErrorCode::GpuError,
+            return stringra::MakeError(stringra::ErrorCode::GpuError,
                 "CreateDepthStencilView failed", "Initialize");
         }
 
-        AX_LOG_INFO("render_d3d11", "render target + depth stencil ready");
+        STRINGRA_LOG_INFO("render_d3d11", "render target + depth stencil ready");
     }
 
     // shader 缓存目录
-    shaderCacheDir_ = ax::JoinPath(
-        ax::GetExecutableDirectory(), "Shaders");
+    shaderCacheDir_ = stringra::JoinPath(
+        stringra::GetExecutableDirectory(), "Shaders");
 
     return {};
 }
@@ -431,11 +431,11 @@ ax::Result<void> D3D11RenderDevice::Initialize() {
 // 资源创建
 // ===============================================================
 
-ax::Result<ax::render::BufferHandle> D3D11RenderDevice::CreateBuffer(
-    const ax::render::BufferDesc& desc, const void* initialData) {
+stringra::Result<stringra::render::BufferHandle> D3D11RenderDevice::CreateBuffer(
+    const stringra::render::BufferDesc& desc, const void* initialData) {
 
     if (desc.byteSize == 0) {
-        return ax::MakeError(ax::ErrorCode::InvalidArgument,
+        return stringra::MakeError(stringra::ErrorCode::InvalidArgument,
             "CreateBuffer: byteSize must be > 0", "D3D11RenderDevice::CreateBuffer");
     }
 
@@ -443,19 +443,19 @@ ax::Result<ax::render::BufferHandle> D3D11RenderDevice::CreateBuffer(
     bd.ByteWidth = static_cast<UINT>(desc.byteSize);
 
     switch (desc.usage) {
-    case ax::render::BufferUsage::Vertex:  bd.BindFlags = D3D11_BIND_VERTEX_BUFFER; break;
-    case ax::render::BufferUsage::Index:   bd.BindFlags = D3D11_BIND_INDEX_BUFFER;  break;
-    case ax::render::BufferUsage::Constant: bd.BindFlags = D3D11_BIND_CONSTANT_BUFFER; break;
-    case ax::render::BufferUsage::Copy:    bd.BindFlags = 0;                        break;
+    case stringra::render::BufferUsage::Vertex:  bd.BindFlags = D3D11_BIND_VERTEX_BUFFER; break;
+    case stringra::render::BufferUsage::Index:   bd.BindFlags = D3D11_BIND_INDEX_BUFFER;  break;
+    case stringra::render::BufferUsage::Constant: bd.BindFlags = D3D11_BIND_CONSTANT_BUFFER; break;
+    case stringra::render::BufferUsage::Copy:    bd.BindFlags = 0;                        break;
     }
 
     // Constant buffer 必须 16 字节对齐（D3D11 要求）
-    if (desc.usage == ax::render::BufferUsage::Constant) {
+    if (desc.usage == stringra::render::BufferUsage::Constant) {
         bd.ByteWidth = (bd.ByteWidth + 15) & ~15u;
     }
 
     // 运行时更新 constant buffer → Dynamic + Map；上传一次 → Default + InitialData
-    if (desc.memory == ax::render::MemoryUsage::Upload) {
+    if (desc.memory == stringra::render::MemoryUsage::Upload) {
         bd.Usage          = D3D11_USAGE_DYNAMIC;
         bd.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
     } else {
@@ -475,7 +475,7 @@ ax::Result<ax::render::BufferHandle> D3D11RenderDevice::CreateBuffer(
         &bd, initialData ? &sr : nullptr, &buffer);
 
     if (FAILED(hr)) {
-        return ax::MakeError(ax::ErrorCode::GpuError,
+        return stringra::MakeError(stringra::ErrorCode::GpuError,
             fmt::format("CreateBuffer failed (0x{:08X}, {} bytes)", hr, desc.byteSize),
             desc.debugName.empty() ? "Buffer" : desc.debugName);
     }
@@ -485,12 +485,12 @@ ax::Result<ax::render::BufferHandle> D3D11RenderDevice::CreateBuffer(
     return handle;
 }
 
-ax::Result<ax::render::TextureHandle> D3D11RenderDevice::CreateTexture2D(
-    const ax::render::TextureDesc& desc, const void* initialData,
+stringra::Result<stringra::render::TextureHandle> D3D11RenderDevice::CreateTexture2D(
+    const stringra::render::TextureDesc& desc, const void* initialData,
     std::size_t initialRowPitch) {
 
     if (desc.width == 0 || desc.height == 0) {
-        return ax::MakeError(ax::ErrorCode::InvalidArgument,
+        return stringra::MakeError(stringra::ErrorCode::InvalidArgument,
             "CreateTexture2D: width/height must be > 0",
             "D3D11RenderDevice::CreateTexture2D");
     }
@@ -505,7 +505,7 @@ ax::Result<ax::render::TextureHandle> D3D11RenderDevice::CreateTexture2D(
     td.SampleDesc.Quality = 0;
     td.Usage     = D3D11_USAGE_DEFAULT;
 
-    const bool isDepth = desc.format == ax::render::TextureFormat::DepthStencil;
+    const bool isDepth = desc.format == stringra::render::TextureFormat::DepthStencil;
     if (isDepth) {
         // 深度纹理只能作为 DSV，不创建 SRV（D24S8 不能直接做 SRV）
         td.BindFlags = D3D11_BIND_DEPTH_STENCIL;
@@ -527,7 +527,7 @@ ax::Result<ax::render::TextureHandle> D3D11RenderDevice::CreateTexture2D(
     Microsoft::WRL::ComPtr<ID3D11Texture2D> tex;
     HRESULT hr = device_->CreateTexture2D(&td, initialData ? &sr : nullptr, &tex);
     if (FAILED(hr)) {
-        return ax::MakeError(ax::ErrorCode::GpuError,
+        return stringra::MakeError(stringra::ErrorCode::GpuError,
             fmt::format("CreateTexture2D failed (0x{:08X})", hr),
             desc.debugName.empty() ? "Texture" : desc.debugName);
     }
@@ -545,7 +545,7 @@ ax::Result<ax::render::TextureHandle> D3D11RenderDevice::CreateTexture2D(
         hr = device_->CreateShaderResourceView(textures_[handle].Get(), &srvDesc, &srv);
         if (FAILED(hr)) {
             textures_.erase(handle);
-            return ax::MakeError(ax::ErrorCode::GpuError,
+            return stringra::MakeError(stringra::ErrorCode::GpuError,
                 "CreateShaderResourceView failed",
                 desc.debugName.empty() ? "Texture" : desc.debugName);
         }
@@ -554,29 +554,29 @@ ax::Result<ax::render::TextureHandle> D3D11RenderDevice::CreateTexture2D(
     return handle;
 }
 
-ax::Result<ax::render::SamplerHandle> D3D11RenderDevice::CreateSampler(
-    const ax::render::SamplerDesc& desc) {
+stringra::Result<stringra::render::SamplerHandle> D3D11RenderDevice::CreateSampler(
+    const stringra::render::SamplerDesc& desc) {
 
     D3D11_SAMPLER_DESC sd{};
     sd.MaxAnisotropy = 1;
 
     switch (desc.filter) {
-    case ax::render::SamplerDesc::Filter::Nearest:
+    case stringra::render::SamplerDesc::Filter::Nearest:
         sd.Filter = D3D11_FILTER_MIN_MAG_MIP_POINT; break;
-    case ax::render::SamplerDesc::Filter::Linear:
+    case stringra::render::SamplerDesc::Filter::Linear:
         sd.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR; break;
-    case ax::render::SamplerDesc::Filter::Anisotropic:
+    case stringra::render::SamplerDesc::Filter::Anisotropic:
         sd.Filter = D3D11_FILTER_ANISOTROPIC;
         sd.MaxAnisotropy = desc.maxAnisotropy > 0 ? desc.maxAnisotropy : 16;
         break;
     }
 
-    auto mapAddress = [](ax::render::SamplerDesc::Address a) -> D3D11_TEXTURE_ADDRESS_MODE {
+    auto mapAddress = [](stringra::render::SamplerDesc::Address a) -> D3D11_TEXTURE_ADDRESS_MODE {
         switch (a) {
-        case ax::render::SamplerDesc::Address::Wrap:  return D3D11_TEXTURE_ADDRESS_WRAP;
-        case ax::render::SamplerDesc::Address::Clamp:  return D3D11_TEXTURE_ADDRESS_CLAMP;
-        case ax::render::SamplerDesc::Address::Mirror: return D3D11_TEXTURE_ADDRESS_MIRROR;
-        case ax::render::SamplerDesc::Address::Border: return D3D11_TEXTURE_ADDRESS_BORDER;
+        case stringra::render::SamplerDesc::Address::Wrap:  return D3D11_TEXTURE_ADDRESS_WRAP;
+        case stringra::render::SamplerDesc::Address::Clamp:  return D3D11_TEXTURE_ADDRESS_CLAMP;
+        case stringra::render::SamplerDesc::Address::Mirror: return D3D11_TEXTURE_ADDRESS_MIRROR;
+        case stringra::render::SamplerDesc::Address::Border: return D3D11_TEXTURE_ADDRESS_BORDER;
         }
         return D3D11_TEXTURE_ADDRESS_WRAP;
     };
@@ -589,7 +589,7 @@ ax::Result<ax::render::SamplerHandle> D3D11RenderDevice::CreateSampler(
     Microsoft::WRL::ComPtr<ID3D11SamplerState> sampler;
     HRESULT hr = device_->CreateSamplerState(&sd, &sampler);
     if (FAILED(hr)) {
-        return ax::MakeError(ax::ErrorCode::GpuError,
+        return stringra::MakeError(stringra::ErrorCode::GpuError,
             fmt::format("CreateSamplerState failed (0x{:08X})", hr), "Sampler");
     }
 
@@ -598,8 +598,8 @@ ax::Result<ax::render::SamplerHandle> D3D11RenderDevice::CreateSampler(
     return handle;
 }
 
-ax::Result<ax::render::PipelineHandle> D3D11RenderDevice::CreatePipeline(
-    const ax::render::PipelineDesc& desc) {
+stringra::Result<stringra::render::PipelineHandle> D3D11RenderDevice::CreatePipeline(
+    const stringra::render::PipelineDesc& desc) {
 
     auto state = std::make_unique<PipelineState>();
     state->topology = ToD3DTopology(desc.topology);
@@ -615,7 +615,7 @@ ax::Result<ax::render::PipelineHandle> D3D11RenderDevice::CreatePipeline(
         shaderCacheDir_);
 
     if (!vsBytecode) {
-        return ax::MakeError(ax::ErrorCode::GpuError,
+        return stringra::MakeError(stringra::ErrorCode::GpuError,
             fmt::format("VS compile failed: {}", vsBytecode.error().message),
             desc.vertexShader.debugName.empty() ? "VertexShader" : desc.vertexShader.debugName);
     }
@@ -625,7 +625,7 @@ ax::Result<ax::render::PipelineHandle> D3D11RenderDevice::CreatePipeline(
         state->vsBytecode.data(), state->vsBytecode.size(),
         nullptr, &state->vs);
     if (FAILED(hr)) {
-        return ax::MakeError(ax::ErrorCode::GpuError,
+        return stringra::MakeError(stringra::ErrorCode::GpuError,
             fmt::format("CreateVertexShader failed (0x{:08X})", hr),
             desc.vertexShader.debugName);
     }
@@ -642,7 +642,7 @@ ax::Result<ax::render::PipelineHandle> D3D11RenderDevice::CreatePipeline(
             shaderCacheDir_);
 
         if (!psBytecode) {
-            return ax::MakeError(ax::ErrorCode::GpuError,
+            return stringra::MakeError(stringra::ErrorCode::GpuError,
                 fmt::format("PS compile failed: {}", psBytecode.error().message),
                 desc.pixelShader.debugName.empty() ? "PixelShader" : desc.pixelShader.debugName);
         }
@@ -651,7 +651,7 @@ ax::Result<ax::render::PipelineHandle> D3D11RenderDevice::CreatePipeline(
             psBytecode.value().data(), psBytecode.value().size(),
             nullptr, &state->ps);
         if (FAILED(hr)) {
-            return ax::MakeError(ax::ErrorCode::GpuError,
+            return stringra::MakeError(stringra::ErrorCode::GpuError,
                 fmt::format("CreatePixelShader failed (0x{:08X})", hr),
                 desc.pixelShader.debugName);
         }
@@ -662,13 +662,13 @@ ax::Result<ax::render::PipelineHandle> D3D11RenderDevice::CreatePipeline(
     // -----------------------------------------------------------
     D3D11_INPUT_ELEMENT_DESC layout[] = {
         { "POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0,
-          ax::render::StandardVertex::PositionOffset,
+          stringra::render::StandardVertex::PositionOffset,
           D3D11_INPUT_PER_VERTEX_DATA, 0 },
         { "NORMAL",   0, DXGI_FORMAT_R32G32B32_FLOAT, 0,
-          ax::render::StandardVertex::NormalOffset,
+          stringra::render::StandardVertex::NormalOffset,
           D3D11_INPUT_PER_VERTEX_DATA, 0 },
         { "TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT,    0,
-          ax::render::StandardVertex::UvOffset,
+          stringra::render::StandardVertex::UvOffset,
           D3D11_INPUT_PER_VERTEX_DATA, 0 },
     };
 
@@ -677,7 +677,7 @@ ax::Result<ax::render::PipelineHandle> D3D11RenderDevice::CreatePipeline(
         state->vsBytecode.data(), state->vsBytecode.size(),
         &state->inputLayout);
     if (FAILED(hr)) {
-        return ax::MakeError(ax::ErrorCode::GpuError,
+        return stringra::MakeError(stringra::ErrorCode::GpuError,
             fmt::format("CreateInputLayout failed (0x{:08X})", hr),
             desc.debugName);
     }
@@ -694,7 +694,7 @@ ax::Result<ax::render::PipelineHandle> D3D11RenderDevice::CreatePipeline(
 
     hr = device_->CreateRasterizerState(&rd, &state->rasterizerState);
     if (FAILED(hr)) {
-        return ax::MakeError(ax::ErrorCode::GpuError,
+        return stringra::MakeError(stringra::ErrorCode::GpuError,
             fmt::format("CreateRasterizerState failed (0x{:08X})", hr), desc.debugName);
     }
 
@@ -710,7 +710,7 @@ ax::Result<ax::render::PipelineHandle> D3D11RenderDevice::CreatePipeline(
 
     hr = device_->CreateDepthStencilState(&dsd, &state->depthStencilState);
     if (FAILED(hr)) {
-        return ax::MakeError(ax::ErrorCode::GpuError,
+        return stringra::MakeError(stringra::ErrorCode::GpuError,
             fmt::format("CreateDepthStencilState failed (0x{:08X})", hr), desc.debugName);
     }
 
@@ -729,7 +729,7 @@ ax::Result<ax::render::PipelineHandle> D3D11RenderDevice::CreatePipeline(
 
     hr = device_->CreateBlendState(&bd, &state->blendState);
     if (FAILED(hr)) {
-        return ax::MakeError(ax::ErrorCode::GpuError,
+        return stringra::MakeError(stringra::ErrorCode::GpuError,
             fmt::format("CreateBlendState failed (0x{:08X})", hr), desc.debugName);
     }
 
@@ -742,32 +742,32 @@ ax::Result<ax::render::PipelineHandle> D3D11RenderDevice::CreatePipeline(
 // 资源释放
 // ===============================================================
 
-void D3D11RenderDevice::DestroyBuffer(ax::render::BufferHandle handle) {
+void D3D11RenderDevice::DestroyBuffer(stringra::render::BufferHandle handle) {
     buffers_.erase(handle);
 }
 
-void D3D11RenderDevice::DestroyTexture(ax::render::TextureHandle handle) {
+void D3D11RenderDevice::DestroyTexture(stringra::render::TextureHandle handle) {
     textureSrv_.erase(handle);
     textures_.erase(handle);
 }
 
-void D3D11RenderDevice::DestroySampler(ax::render::SamplerHandle handle) {
+void D3D11RenderDevice::DestroySampler(stringra::render::SamplerHandle handle) {
     samplers_.erase(handle);
 }
 
-void D3D11RenderDevice::DestroyPipeline(ax::render::PipelineHandle handle) {
+void D3D11RenderDevice::DestroyPipeline(stringra::render::PipelineHandle handle) {
     pipelines_.erase(handle);
 }
 
-ax::Result<ax::render::RenderTargetHandle> D3D11RenderDevice::CreateRenderTarget(
-    ax::render::TextureHandle colorTexture,
-    ax::render::TextureHandle depthTexture,
+stringra::Result<stringra::render::RenderTargetHandle> D3D11RenderDevice::CreateRenderTarget(
+    stringra::render::TextureHandle colorTexture,
+    stringra::render::TextureHandle depthTexture,
     std::string_view debugName) {
 
     auto colorIt = textures_.find(colorTexture);
     auto depthIt = textures_.find(depthTexture);
     if (colorIt == textures_.end() || depthIt == textures_.end()) {
-        return ax::MakeError(ax::ErrorCode::InvalidArgument,
+        return stringra::MakeError(stringra::ErrorCode::InvalidArgument,
             "CreateRenderTarget: unknown color/depth texture handle",
             "D3D11RenderDevice::CreateRenderTarget");
     }
@@ -775,14 +775,14 @@ ax::Result<ax::render::RenderTargetHandle> D3D11RenderDevice::CreateRenderTarget
     RenderTargetState state;
     HRESULT hr = device_->CreateRenderTargetView(colorIt->second.Get(), nullptr, &state.rtv);
     if (FAILED(hr)) {
-        return ax::MakeError(ax::ErrorCode::GpuError,
+        return stringra::MakeError(stringra::ErrorCode::GpuError,
             fmt::format("CreateRenderTargetView failed (0x{:08X})", hr),
             std::string(debugName.empty() ? "ViewportRT" : std::string(debugName)));
     }
 
     hr = device_->CreateDepthStencilView(depthIt->second.Get(), nullptr, &state.dsv);
     if (FAILED(hr)) {
-        return ax::MakeError(ax::ErrorCode::GpuError,
+        return stringra::MakeError(stringra::ErrorCode::GpuError,
             fmt::format("CreateDepthStencilView failed (0x{:08X})", hr),
             std::string(debugName.empty() ? "ViewportRT" : std::string(debugName)));
     }
@@ -798,26 +798,26 @@ ax::Result<ax::render::RenderTargetHandle> D3D11RenderDevice::CreateRenderTarget
     return handle;
 }
 
-void D3D11RenderDevice::DestroyRenderTarget(ax::render::RenderTargetHandle handle) {
+void D3D11RenderDevice::DestroyRenderTarget(stringra::render::RenderTargetHandle handle) {
     renderTargets_.erase(handle);
 }
 
-void* D3D11RenderDevice::GetNativeTextureView(ax::render::TextureHandle handle) {
+void* D3D11RenderDevice::GetNativeTextureView(stringra::render::TextureHandle handle) {
     auto it = textureSrv_.find(handle);
     return it == textureSrv_.end() ? nullptr : it->second.Get();
 }
 
-ax::Result<ax::render::PixelColor> D3D11RenderDevice::ReadRenderTargetPixel(
-    ax::render::RenderTargetHandle rt, std::uint32_t x, std::uint32_t y) {
+stringra::Result<stringra::render::PixelColor> D3D11RenderDevice::ReadRenderTargetPixel(
+    stringra::render::RenderTargetHandle rt, std::uint32_t x, std::uint32_t y) {
 
     auto rtIt = renderTargets_.find(rt);
     if (rtIt == renderTargets_.end()) {
-        return ax::MakeError(ax::ErrorCode::InvalidArgument,
+        return stringra::MakeError(stringra::ErrorCode::InvalidArgument,
             fmt::format("ReadRenderTargetPixel: unknown render target handle {}", rt),
             "D3D11RenderDevice::ReadRenderTargetPixel");
     }
     if (x >= rtIt->second.width || y >= rtIt->second.height) {
-        return ax::MakeError(ax::ErrorCode::InvalidArgument,
+        return stringra::MakeError(stringra::ErrorCode::InvalidArgument,
             fmt::format("ReadRenderTargetPixel: pixel ({}, {}) outside {}x{}",
                         x, y, rtIt->second.width, rtIt->second.height),
             "D3D11RenderDevice::ReadRenderTargetPixel");
@@ -825,7 +825,7 @@ ax::Result<ax::render::PixelColor> D3D11RenderDevice::ReadRenderTargetPixel(
 
     auto texIt = textures_.find(rtIt->second.colorTexture);
     if (texIt == textures_.end()) {
-        return ax::MakeError(ax::ErrorCode::InvalidArgument,
+        return stringra::MakeError(stringra::ErrorCode::InvalidArgument,
             "ReadRenderTargetPixel: render target color texture was destroyed",
             "D3D11RenderDevice::ReadRenderTargetPixel");
     }
@@ -844,7 +844,7 @@ ax::Result<ax::render::PixelColor> D3D11RenderDevice::ReadRenderTargetPixel(
     Microsoft::WRL::ComPtr<ID3D11Texture2D> staging;
     HRESULT hr = device_->CreateTexture2D(&sd, nullptr, &staging);
     if (FAILED(hr)) {
-        return ax::MakeError(ax::ErrorCode::GpuError,
+        return stringra::MakeError(stringra::ErrorCode::GpuError,
             fmt::format("ReadRenderTargetPixel: staging texture failed (0x{:08X})", hr),
             "D3D11RenderDevice::ReadRenderTargetPixel");
     }
@@ -861,12 +861,12 @@ ax::Result<ax::render::PixelColor> D3D11RenderDevice::ReadRenderTargetPixel(
     D3D11_MAPPED_SUBRESOURCE mapped{};
     hr = context_->Map(staging.Get(), 0, D3D11_MAP_READ, 0, &mapped);
     if (FAILED(hr)) {
-        return ax::MakeError(ax::ErrorCode::GpuError,
+        return stringra::MakeError(stringra::ErrorCode::GpuError,
             fmt::format("ReadRenderTargetPixel: Map failed (0x{:08X})", hr),
             "D3D11RenderDevice::ReadRenderTargetPixel");
     }
 
-    ax::render::PixelColor pixel{};
+    stringra::render::PixelColor pixel{};
     std::memcpy(pixel.data(), mapped.pData, pixel.size());
     context_->Unmap(staging.Get(), 0);
     return pixel;
@@ -892,10 +892,10 @@ void D3D11RenderDevice::BindBackbuffer() {
     }
 }
 
-void D3D11RenderDevice::BindRenderTarget(ax::render::RenderTargetHandle rt) {
+void D3D11RenderDevice::BindRenderTarget(stringra::render::RenderTargetHandle rt) {
     auto it = renderTargets_.find(rt);
     if (it == renderTargets_.end()) {
-        AX_LOG_WARN("render", "BindRenderTarget: unknown handle {}", rt);
+        STRINGRA_LOG_WARN("render", "BindRenderTarget: unknown handle {}", rt);
         return;
     }
     currentRtv_ = it->second.rtv.Get();
@@ -913,9 +913,9 @@ void D3D11RenderDevice::Present() {
     }
 }
 
-ax::Result<void> D3D11RenderDevice::Resize(std::uint32_t w, std::uint32_t h) {
+stringra::Result<void> D3D11RenderDevice::Resize(std::uint32_t w, std::uint32_t h) {
     if (!swapChain_) {
-        return ax::MakeError(ax::ErrorCode::Unsupported,
+        return stringra::MakeError(stringra::ErrorCode::Unsupported,
             "Resize: no swap chain (headless mode)", "D3D11RenderDevice::Resize");
     }
 
@@ -928,7 +928,7 @@ ax::Result<void> D3D11RenderDevice::Resize(std::uint32_t w, std::uint32_t h) {
 
     HRESULT hr = swapChain_->ResizeBuffers(2, w, h, DXGI_FORMAT_R8G8B8A8_UNORM, 0);
     if (FAILED(hr)) {
-        return ax::MakeError(ax::ErrorCode::GpuError,
+        return stringra::MakeError(stringra::ErrorCode::GpuError,
             fmt::format("ResizeBuffers failed (0x{:08X})", hr), "D3D11RenderDevice::Resize");
     }
 
@@ -936,12 +936,12 @@ ax::Result<void> D3D11RenderDevice::Resize(std::uint32_t w, std::uint32_t h) {
     hr = swapChain_->GetBuffer(0, __uuidof(ID3D11Texture2D),
                                reinterpret_cast<void**>(backbuffer_.GetAddressOf()));
     if (FAILED(hr)) {
-        return ax::MakeError(ax::ErrorCode::GpuError,
+        return stringra::MakeError(stringra::ErrorCode::GpuError,
             "Resize GetBuffer failed", "D3D11RenderDevice::Resize");
     }
     hr = device_->CreateRenderTargetView(backbuffer_.Get(), nullptr, &renderTargetView_);
     if (FAILED(hr)) {
-        return ax::MakeError(ax::ErrorCode::GpuError,
+        return stringra::MakeError(stringra::ErrorCode::GpuError,
             "Resize CreateRenderTargetView failed", "D3D11RenderDevice::Resize");
     }
 
@@ -956,16 +956,16 @@ ax::Result<void> D3D11RenderDevice::Resize(std::uint32_t w, std::uint32_t h) {
     depthDesc.BindFlags = D3D11_BIND_DEPTH_STENCIL;
     hr = device_->CreateTexture2D(&depthDesc, nullptr, &depthStencilTexture_);
     if (FAILED(hr)) {
-        return ax::MakeError(ax::ErrorCode::GpuError,
+        return stringra::MakeError(stringra::ErrorCode::GpuError,
             "Resize CreateTexture2D depth failed", "D3D11RenderDevice::Resize");
     }
     hr = device_->CreateDepthStencilView(depthStencilTexture_.Get(), nullptr, &depthStencilView_);
     if (FAILED(hr)) {
-        return ax::MakeError(ax::ErrorCode::GpuError,
+        return stringra::MakeError(stringra::ErrorCode::GpuError,
             "Resize CreateDepthStencilView failed", "D3D11RenderDevice::Resize");
     }
 
-    AX_LOG_INFO("render_d3d11", "resized to {}x{}", w, h);
+    STRINGRA_LOG_INFO("render_d3d11", "resized to {}x{}", w, h);
     return {};
 }
 
@@ -973,10 +973,10 @@ ax::Result<void> D3D11RenderDevice::Resize(std::uint32_t w, std::uint32_t h) {
 // 命令提交
 // ===============================================================
 
-void D3D11RenderDevice::SetPipeline(ax::render::PipelineHandle pipeline) {
+void D3D11RenderDevice::SetPipeline(stringra::render::PipelineHandle pipeline) {
     auto it = pipelines_.find(pipeline);
     if (it == pipelines_.end() || !it->second) {
-        AX_LOG_ERROR("render_d3d11", "SetPipeline: invalid handle {}", pipeline);
+        STRINGRA_LOG_ERROR("render_d3d11", "SetPipeline: invalid handle {}", pipeline);
         return;
     }
     auto& s = *it->second;
@@ -1012,28 +1012,28 @@ void D3D11RenderDevice::SetScissor(std::int32_t left, std::int32_t top,
     context_->RSSetScissorRects(1, &r);
 }
 
-void D3D11RenderDevice::SetVertexBuffer(ax::render::BufferHandle buffer, std::size_t offset) {
+void D3D11RenderDevice::SetVertexBuffer(stringra::render::BufferHandle buffer, std::size_t offset) {
     auto it = buffers_.find(buffer);
     if (it == buffers_.end()) return;
 
     // 假设 StandardVertex stride — M2 不做动态 stride
-    const UINT strides[] = { static_cast<UINT>(ax::render::StandardVertex::SizeBytes) };
+    const UINT strides[] = { static_cast<UINT>(stringra::render::StandardVertex::SizeBytes) };
     const UINT offsets[] = { static_cast<UINT>(offset) };
     ID3D11Buffer* pBuffs[] = { it->second.Get() };
     context_->IASetVertexBuffers(0, 1, pBuffs, strides, offsets);
 }
 
-void D3D11RenderDevice::SetIndexBuffer(ax::render::BufferHandle buffer, std::size_t offset,
-                                        ax::render::IndexFormat format) {
+void D3D11RenderDevice::SetIndexBuffer(stringra::render::BufferHandle buffer, std::size_t offset,
+                                        stringra::render::IndexFormat format) {
     auto it = buffers_.find(buffer);
     if (it == buffers_.end()) return;
 
-    DXGI_FORMAT f = (format == ax::render::IndexFormat::UInt16)
+    DXGI_FORMAT f = (format == stringra::render::IndexFormat::UInt16)
                     ? DXGI_FORMAT_R16_UINT : DXGI_FORMAT_R32_UINT;
     context_->IASetIndexBuffer(it->second.Get(), f, static_cast<UINT>(offset));
 }
 
-void D3D11RenderDevice::SetConstantBuffer(std::uint32_t slot, ax::render::BufferHandle buffer) {
+void D3D11RenderDevice::SetConstantBuffer(std::uint32_t slot, stringra::render::BufferHandle buffer) {
     auto it = buffers_.find(buffer);
     if (it == buffers_.end()) return;
 
@@ -1042,7 +1042,7 @@ void D3D11RenderDevice::SetConstantBuffer(std::uint32_t slot, ax::render::Buffer
     context_->PSSetConstantBuffers(slot, 1, &p);
 }
 
-void D3D11RenderDevice::SetShaderResource(std::uint32_t slot, ax::render::TextureHandle texture) {
+void D3D11RenderDevice::SetShaderResource(std::uint32_t slot, stringra::render::TextureHandle texture) {
     // 无效句柄显式绑定 nullptr：材质从“有贴图”切到“无贴图”时不会串用上一张 SRV。
     ID3D11ShaderResourceView* p = nullptr;
     if (auto it = textureSrv_.find(texture); it != textureSrv_.end()) {
@@ -1052,7 +1052,7 @@ void D3D11RenderDevice::SetShaderResource(std::uint32_t slot, ax::render::Textur
     context_->PSSetShaderResources(slot, 1, &p);
 }
 
-void D3D11RenderDevice::SetSampler(std::uint32_t slot, ax::render::SamplerHandle sampler) {
+void D3D11RenderDevice::SetSampler(std::uint32_t slot, stringra::render::SamplerHandle sampler) {
     ID3D11SamplerState* p = nullptr;
     if (auto it = samplers_.find(sampler); it != samplers_.end()) {
         p = it->second.Get();
@@ -1085,7 +1085,7 @@ void D3D11RenderDevice::DrawIndexed(std::uint32_t indexCount, std::uint32_t firs
 // 调试
 // ===============================================================
 
-void D3D11RenderDevice::SetBufferDebugName(ax::render::BufferHandle handle, std::string_view name) {
+void D3D11RenderDevice::SetBufferDebugName(stringra::render::BufferHandle handle, std::string_view name) {
     auto it = buffers_.find(handle);
     if (it != buffers_.end() && debugLayerEnabled_) {
         const std::string n(name);
@@ -1094,7 +1094,7 @@ void D3D11RenderDevice::SetBufferDebugName(ax::render::BufferHandle handle, std:
     }
 }
 
-void D3D11RenderDevice::SetTextureDebugName(ax::render::TextureHandle handle, std::string_view name) {
+void D3D11RenderDevice::SetTextureDebugName(stringra::render::TextureHandle handle, std::string_view name) {
     auto it = textures_.find(handle);
     if (it != textures_.end() && debugLayerEnabled_) {
         const std::string n(name);
@@ -1107,16 +1107,16 @@ void D3D11RenderDevice::SetTextureDebugName(ax::render::TextureHandle handle, st
 // 工厂
 // ===============================================================
 
-ax::Result<std::unique_ptr<ax::render::IRenderDevice>> CreateD3D11RenderDevice(
-    const ax::render::RenderDeviceDesc& desc) {
+stringra::Result<std::unique_ptr<stringra::render::IRenderDevice>> CreateD3D11RenderDevice(
+    const stringra::render::RenderDeviceDesc& desc) {
 
     auto device = std::make_unique<D3D11RenderDevice>(desc);
     auto initResult = device->Initialize();
     if (!initResult) {
-        return ax::MakeError(initResult.error().code,
+        return stringra::MakeError(initResult.error().code,
             initResult.error().message, initResult.error().context);
     }
-    return std::unique_ptr<ax::render::IRenderDevice>(std::move(device));
+    return std::unique_ptr<stringra::render::IRenderDevice>(std::move(device));
 }
 
-} // namespace ax::render_d3d11
+} // namespace stringra::render_d3d11

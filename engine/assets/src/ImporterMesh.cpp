@@ -1,6 +1,6 @@
-#include "ax/assets/Importer.h"
+#include "stringra/assets/Importer.h"
 
-#include "ax/core/Path.h"
+#include "stringra/core/Path.h"
 
 #include <algorithm>
 #include <cmath>
@@ -10,7 +10,7 @@
 #include <string>
 #include <vector>
 
-namespace ax::assets {
+namespace stringra::assets {
 
 namespace {
 
@@ -217,7 +217,7 @@ Result<MeshAsset> ImportMesh(std::string_view absolutePath) {
     const std::string path(absolutePath);
     const std::string ext  = GetExtensionLower(path);
 
-#if defined(AX_HAS_ASSIMP)
+#if defined(STRINGRA_HAS_ASSIMP)
     (void)ext;
     // Assimp 支持 glTF/GLB/OBJ；优先使用。
     return ImportMeshWithAssimp(path);
@@ -231,4 +231,4 @@ Result<MeshAsset> ImportMesh(std::string_view absolutePath) {
 #endif
 }
 
-} // namespace ax::assets
+} // namespace stringra::assets

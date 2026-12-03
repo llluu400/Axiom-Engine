@@ -1,0 +1,10 @@
+{
+  "schema": "stringra.asset",
+  "version": 1,
+  "id": "0xc100000000000002",
+  "type": "material",
+  "sourcePath": "assets/materials/checker.sgrmat",
+  "importer": "material.sgrmat",
+  "settings": {},
+  "sourceHash": "21f496d7e7752343"
+}

@@ -1,26 +1,26 @@
-#include "ax/assets/AssetDatabase.h"
-#include "ax/core/Log.h"
-#include "ax/core/Path.h"
-#include "ax/core/Time.h"
-#include "ax/editor_core/GpuResourceCache.h"
-#include "ax/editor_core/Picking.h"
-#include "ax/editor_core/PieController.h"
-#include "ax/editor_core/Project.h"
-#include "ax/editor_core/SceneDraw.h"
-#include "ax/platform/Input.h"
-#include "ax/platform/Platform.h"
-#include "ax/platform/Window.h"
-#include "ax/render/Camera.h"
-#include "ax/render/SceneRenderer.h"
-#include "ax/render_d3d11/D3D11Device.h"
-#include "ax/render_d3d11/EmbeddedShaders.h"
-#include "ax/scene/Serialization.h"
-#include "ax/scene/World.h"
-#include "ax/scene/components/CameraComponent.h"
-#include "ax/scene/components/TransformComponent.h"
+#include "stringra/assets/AssetDatabase.h"
+#include "stringra/core/Log.h"
+#include "stringra/core/Path.h"
+#include "stringra/core/Time.h"
+#include "stringra/editor_core/GpuResourceCache.h"
+#include "stringra/editor_core/Picking.h"
+#include "stringra/editor_core/PieController.h"
+#include "stringra/editor_core/Project.h"
+#include "stringra/editor_core/SceneDraw.h"
+#include "stringra/platform/Input.h"
+#include "stringra/platform/Platform.h"
+#include "stringra/platform/Window.h"
+#include "stringra/render/Camera.h"
+#include "stringra/render/SceneRenderer.h"
+#include "stringra/render_d3d11/D3D11Device.h"
+#include "stringra/render_d3d11/EmbeddedShaders.h"
+#include "stringra/scene/Serialization.h"
+#include "stringra/scene/World.h"
+#include "stringra/scene/components/CameraComponent.h"
+#include "stringra/scene/components/TransformComponent.h"
 
-#if defined(AX_NET_AVAILABLE)
-#include "ax/net/NetworkRuntime.h"
+#if defined(STRINGRA_NET_AVAILABLE)
+#include "stringra/net/NetworkRuntime.h"
 #endif
 
 #include <algorithm>
@@ -36,11 +36,11 @@
 namespace {
 
 struct PlayerOptions {
-    std::string projectPath;          // .axproj / .axproject.json（必填）
+    std::string projectPath;          // .sgrproj / .sgrproject.json（必填）
     std::string scenePath;            // 可选覆盖（相对项目根或绝对）
     int         maxFrames = 0;        // >0 时按帧退出（CI 冒烟）
     double      durationSeconds = 0.0; // >0 时按秒退出（AC-25 的 5 秒基线）
-    ax::LogLevel logLevel = ax::LogLevel::Info;
+    stringra::LogLevel logLevel = stringra::LogLevel::Info;
     bool        enableDebugLayer = false;
     bool        preferWarp = false;
     bool        nullAudio = false;    // CI/无声卡环境
@@ -52,22 +52,22 @@ struct PlayerOptions {
     float       netLossPercent = 0.0f;
 };
 
-ax::LogLevel ParseLogLevel(std::string_view text, bool& ok) {
+stringra::LogLevel ParseLogLevel(std::string_view text, bool& ok) {
     ok = true;
-    if (text == "trace") return ax::LogLevel::Trace;
-    if (text == "debug") return ax::LogLevel::Debug;
-    if (text == "info")  return ax::LogLevel::Info;
-    if (text == "warn")  return ax::LogLevel::Warn;
-    if (text == "error") return ax::LogLevel::Error;
+    if (text == "trace") return stringra::LogLevel::Trace;
+    if (text == "debug") return stringra::LogLevel::Debug;
+    if (text == "info")  return stringra::LogLevel::Info;
+    if (text == "warn")  return stringra::LogLevel::Warn;
+    if (text == "error") return stringra::LogLevel::Error;
     ok = false;
-    return ax::LogLevel::Info;
+    return stringra::LogLevel::Info;
 }
 
 void PrintUsage() {
     std::printf(
-        "Axiom Player (M8)\n"
-        "Usage: axiom_player --project path/to/x.axproj\n"
-        "                    [--scene scenes/main.axscene.json]\n"
+        "Stringra Player (M8)\n"
+        "Usage: stringra_player --project path/to/x.sgrproj\n"
+        "                    [--scene scenes/main.sgrscene.json]\n"
         "                    [--frames N] [--duration SECONDS]\n"
         "                    [--net-host [addr:]port | --net-connect host[:port]]\n"
         "                    [--net-latency MS] [--net-loss PERCENT]\n"
@@ -92,7 +92,7 @@ bool ParseHostPort(std::string_view text, std::string& host, std::uint16_t& port
 }
 
 // 场景路径解析：显式 --scene 优先，其次项目 defaultScene。
-std::string ResolveScenePath(const ax::editor::Project& project,
+std::string ResolveScenePath(const stringra::editor::Project& project,
                              const PlayerOptions& options) {
     std::string relative = options.scenePath.empty() ? project.DefaultScene()
                                                      : options.scenePath;
@@ -103,21 +103,21 @@ std::string ResolveScenePath(const ax::editor::Project& project,
 }
 
 // 从运行时世界第一个 Camera 实体推导渲染相机（TransformComponent + CameraComponent）。
-bool BuildRuntimeCamera(ax::scene::World& world, ax::render::Camera& out) {
-    const auto view = world.Registry().view<ax::scene::CameraComponent,
-                                            ax::scene::TransformComponent>();
+bool BuildRuntimeCamera(stringra::scene::World& world, stringra::render::Camera& out) {
+    const auto view = world.Registry().view<stringra::scene::CameraComponent,
+                                            stringra::scene::TransformComponent>();
     for (auto handle : view) {
-        const auto* cc = world.Registry().try_get<ax::scene::CameraComponent>(handle);
+        const auto* cc = world.Registry().try_get<stringra::scene::CameraComponent>(handle);
         if (cc == nullptr) continue;
 
-        ax::scene::Entity entity;
+        stringra::scene::Entity entity;
         entity.handle = handle;
         entity.world  = &world;
-        if (const auto* uuid = world.Registry().try_get<ax::scene::UuidComponent>(handle)) {
+        if (const auto* uuid = world.Registry().try_get<stringra::scene::UuidComponent>(handle)) {
             entity.uuid = uuid->uuid;
         }
 
-        const glm::mat4 matrix = ax::editor::ComputeEntityWorldMatrix(world, entity);
+        const glm::mat4 matrix = stringra::editor::ComputeEntityWorldMatrix(world, entity);
         out.position = glm::vec3(matrix[3]);
 
         // 去掉缩放后取前向，反推 pitch/yaw（与 Camera::Rotation 的 YXZ 约定一致）。
@@ -147,9 +147,9 @@ bool BuildRuntimeCamera(ax::scene::World& world, ax::render::Camera& out) {
     return false;
 }
 
-void WriteStats(float fps, float p95Ms, const ax::render::SceneRenderer::Stats& stats,
-                std::size_t entities, const ax::editor::PieController& pie) {
-    AX_LOG_INFO("stat",
+void WriteStats(float fps, float p95Ms, const stringra::render::SceneRenderer::Stats& stats,
+                std::size_t entities, const stringra::editor::PieController& pie) {
+    STRINGRA_LOG_INFO("stat",
                 "fps={:.1f} p95={:.2f}ms drawCalls={} triangles={} entities={} "
                 "physicsBodies={} audioVoices={} logicInstances={} play={}",
                 fps, p95Ms, stats.drawCalls, stats.triangles, entities,
@@ -220,187 +220,187 @@ int main(int argc, char** argv) {
         return 2;
     }
 
-    if (const char* warp = std::getenv("AX_D3D11_WARP");
+    if (const char* warp = std::getenv("STRINGRA_D3D11_WARP");
         warp != nullptr && (*warp == '1' || *warp == 't')) {
         options.preferWarp = true;
     }
 
-    const std::string exeDir = ax::GetExecutableDirectory();
+    const std::string exeDir = stringra::GetExecutableDirectory();
     if (options.portable) {
-        ax::editor::paths::SetConfigDirectory(
-            ax::JoinPath(exeDir.empty() ? "." : exeDir, "AxiomData"));
+        stringra::editor::paths::SetConfigDirectory(
+            stringra::JoinPath(exeDir.empty() ? "." : exeDir, "StringraData"));
     }
-    ax::LogConfig logConfig;
+    stringra::LogConfig logConfig;
     logConfig.level    = options.logLevel;
-    logConfig.directory = ax::editor::paths::LogsDirectory();
+    logConfig.directory = stringra::editor::paths::LogsDirectory();
     logConfig.baseName = "player";
     logConfig.toFile   = true;
     logConfig.toStdout = true;
-    ax::Log::Initialize(logConfig);
+    stringra::Log::Initialize(logConfig);
 
-    AX_LOG_INFO("player", "Axiom player starting (M8)");
+    STRINGRA_LOG_INFO("player", "Stringra player starting (M8)");
 
     // ---- 项目 / 场景 ----
-    auto projectResult = ax::editor::Project::Load(options.projectPath);
+    auto projectResult = stringra::editor::Project::Load(options.projectPath);
     if (!projectResult) {
-        AX_LOG_CRITICAL("player", "open project failed: {}", projectResult.error().message);
-        ax::Log::Shutdown();
+        STRINGRA_LOG_CRITICAL("player", "open project failed: {}", projectResult.error().message);
+        stringra::Log::Shutdown();
         return 1;
     }
-    ax::editor::Project project = std::move(projectResult.value());
-    AX_LOG_INFO("player", "project: {} ({})", project.Name(), project.RootDirectory());
+    stringra::editor::Project project = std::move(projectResult.value());
+    STRINGRA_LOG_INFO("player", "project: {} ({})", project.Name(), project.RootDirectory());
 
     const std::string scenePath = ResolveScenePath(project, options);
     if (scenePath.empty() || !std::filesystem::exists(scenePath)) {
-        AX_LOG_CRITICAL("player", "scene not found: '{}'", scenePath);
-        ax::Log::Shutdown();
+        STRINGRA_LOG_CRITICAL("player", "scene not found: '{}'", scenePath);
+        stringra::Log::Shutdown();
         return 1;
     }
 
-    ax::scene::World world;
-    auto loadResult = ax::scene::LoadScene(world, scenePath);
+    stringra::scene::World world;
+    auto loadResult = stringra::scene::LoadScene(world, scenePath);
     if (!loadResult) {
-        AX_LOG_CRITICAL("player", "scene load failed: {} ({})",
+        STRINGRA_LOG_CRITICAL("player", "scene load failed: {} ({})",
                         loadResult.error().message, scenePath);
-        ax::Log::Shutdown();
+        stringra::Log::Shutdown();
         return 1;
     }
-    AX_LOG_INFO("player", "scene loaded: {} ({} entities)", scenePath, world.EntityCount());
+    STRINGRA_LOG_INFO("player", "scene loaded: {} ({} entities)", scenePath, world.EntityCount());
 
     // ---- 资源索引 ----
-    ax::AssetDatabase assetDb(project.RootDirectory());
+    stringra::AssetDatabase assetDb(project.RootDirectory());
     (void)assetDb.Rescan();
-    AX_LOG_INFO("asset", "indexed {} assets ({} errors)", assetDb.All().size(),
+    STRINGRA_LOG_INFO("asset", "indexed {} assets ({} errors)", assetDb.All().size(),
                 assetDb.Errors().size());
 
     // ---- 平台 / 窗口 / 渲染设备 ----
-    auto platformResult = ax::CreatePlatform();
+    auto platformResult = stringra::CreatePlatform();
     if (!platformResult) {
-        AX_LOG_CRITICAL("player", "platform init failed: {}", platformResult.error().message);
-        ax::Log::Shutdown();
+        STRINGRA_LOG_CRITICAL("player", "platform init failed: {}", platformResult.error().message);
+        stringra::Log::Shutdown();
         return 1;
     }
-    std::unique_ptr<ax::IPlatform> platform = std::move(platformResult.value());
+    std::unique_ptr<stringra::IPlatform> platform = std::move(platformResult.value());
 
-    ax::WindowDesc windowDesc;
-    windowDesc.title  = fmt::format("Axiom Player | {}", project.Name());
+    stringra::WindowDesc windowDesc;
+    windowDesc.title  = fmt::format("Stringra Player | {}", project.Name());
     windowDesc.width  = 1280;   // AC-25 基线分辨率
     windowDesc.height = 720;
     auto windowResult = platform->CreateWindow(windowDesc);
     if (!windowResult) {
-        AX_LOG_CRITICAL("player", "window creation failed: {}", windowResult.error().message);
+        STRINGRA_LOG_CRITICAL("player", "window creation failed: {}", windowResult.error().message);
         platform.reset();
-        ax::Log::Shutdown();
+        stringra::Log::Shutdown();
         return 1;
     }
-    ax::IWindow* window = windowResult.value();
+    stringra::IWindow* window = windowResult.value();
     platform->SetTextInputEnabled(true);
 
-    ax::render::RenderDeviceDesc renderDesc;
+    stringra::render::RenderDeviceDesc renderDesc;
     renderDesc.backbufferWidth  = window->GetPixelWidth();
     renderDesc.backbufferHeight = window->GetPixelHeight();
     renderDesc.enableDebugLayer = options.enableDebugLayer;
     renderDesc.preferWarp       = options.preferWarp;
     renderDesc.nativeWindow     = window->GetNativeHandle().hwnd;
 
-    auto deviceResult = ax::render_d3d11::CreateD3D11RenderDevice(renderDesc);
+    auto deviceResult = stringra::render_d3d11::CreateD3D11RenderDevice(renderDesc);
     if (!deviceResult) {
-        AX_LOG_CRITICAL("player", "D3D11 device failed: {}", deviceResult.error().message);
+        STRINGRA_LOG_CRITICAL("player", "D3D11 device failed: {}", deviceResult.error().message);
         platform.reset();
-        ax::Log::Shutdown();
+        stringra::Log::Shutdown();
         return 1;
     }
-    std::unique_ptr<ax::render::IRenderDevice> device = std::move(deviceResult.value());
-    AX_LOG_INFO("render", "backend={} warp={}", device->GetBackendName(), device->IsWarp());
+    std::unique_ptr<stringra::render::IRenderDevice> device = std::move(deviceResult.value());
+    STRINGRA_LOG_INFO("render", "backend={} warp={}", device->GetBackendName(), device->IsWarp());
 
     // ---- GPU 资源缓存（与编辑器共用实现）----
-    ax::editor::GpuResourceCache cache;
+    stringra::editor::GpuResourceCache cache;
     cache.SetAssetDatabase(&assetDb);
-    const ax::editor::PipelineSources pipelineSources{
-        ax::render_d3d11::shaders::kBlinnPhongVS,
-        ax::render_d3d11::shaders::kBlinnPhongPS,
+    const stringra::editor::PipelineSources pipelineSources{
+        stringra::render_d3d11::shaders::kBlinnPhongVS,
+        stringra::render_d3d11::shaders::kBlinnPhongPS,
         {},   // Player 不需要选中描边管线
         {},
     };
     if (!cache.Initialize(*device, pipelineSources)) {
-        AX_LOG_CRITICAL("player", "GPU resource cache init failed");
+        STRINGRA_LOG_CRITICAL("player", "GPU resource cache init failed");
         device.reset();
         platform.reset();
-        ax::Log::Shutdown();
+        stringra::Log::Shutdown();
         return 1;
     }
 
     // ---- 运行时（PIE 世界：物理 / 音频 / 逻辑）----
-    ax::editor::PieController pie;
-    ax::editor::PieOptions pieOptions;
+    stringra::editor::PieController pie;
+    stringra::editor::PieOptions pieOptions;
     pieOptions.nullAudio       = options.nullAudio;
-    pieOptions.moduleDirectory = ax::JoinPath(project.RootDirectory(), "Library/Modules");
-    pieOptions.resolveClip = [&assetDb](ax::AssetId id) -> std::string {
-        const ax::AssetMeta* meta = assetDb.Find(id);
+    pieOptions.moduleDirectory = stringra::JoinPath(project.RootDirectory(), "Library/Modules");
+    pieOptions.resolveClip = [&assetDb](stringra::AssetId id) -> std::string {
+        const stringra::AssetMeta* meta = assetDb.Find(id);
         if (meta == nullptr || meta->missing) return {};
         auto absolute = assetDb.AbsolutePath(*meta);
         return absolute.ok() ? absolute.value() : std::string{};
     };
 
     // M9：可选网络角色（host 或 connect，二者互斥）。
-#if defined(AX_NET_AVAILABLE)
-    std::unique_ptr<ax::net::NetworkRuntime> network;
+#if defined(STRINGRA_NET_AVAILABLE)
+    std::unique_ptr<stringra::net::NetworkRuntime> network;
     if (!options.netHost.empty() || !options.netConnect.empty()) {
         if (!options.netHost.empty() && !options.netConnect.empty()) {
-            AX_LOG_CRITICAL("player", "--net-host and --net-connect are mutually exclusive");
+            STRINGRA_LOG_CRITICAL("player", "--net-host and --net-connect are mutually exclusive");
             cache.Shutdown(*device);
             device.reset();
             platform.reset();
-            ax::Log::Shutdown();
+            stringra::Log::Shutdown();
             return 2;
         }
-        network = std::make_unique<ax::net::NetworkRuntime>();
+        network = std::make_unique<stringra::net::NetworkRuntime>();
         pieOptions.network = network.get();
     }
 #endif
 
     std::string startError;
     if (!pie.Start(world, pieOptions, &startError)) {
-        AX_LOG_CRITICAL("player", "cannot start runtime: {}", startError);
+        STRINGRA_LOG_CRITICAL("player", "cannot start runtime: {}", startError);
         cache.Shutdown(*device);
         device.reset();
         platform.reset();
-        ax::Log::Shutdown();
+        stringra::Log::Shutdown();
         return 1;
     }
 
-#if defined(AX_NET_AVAILABLE)
+#if defined(STRINGRA_NET_AVAILABLE)
     if (network != nullptr && pie.RuntimeWorld() != nullptr) {
-        ax::net::NetworkConfig config;
+        stringra::net::NetworkConfig config;
         config.simulation.latencyMs  = options.netLatencyMs;
         config.simulation.packetLoss = options.netLossPercent / 100.0f;
         if (!options.netHost.empty()) {
             std::string host;
-            std::uint16_t port = static_cast<std::uint16_t>(ax::net::kDefaultPort);
+            std::uint16_t port = static_cast<std::uint16_t>(stringra::net::kDefaultPort);
             if (!ParseHostPort(options.netHost, host, port)) {
-                AX_LOG_CRITICAL("player", "invalid --net-host: {}", options.netHost);
+                STRINGRA_LOG_CRITICAL("player", "invalid --net-host: {}", options.netHost);
             } else {
                 config.address = host.empty() ? "0.0.0.0" : host;
                 config.port = port;
                 if (!network->StartServer(*pie.RuntimeWorld(), config)) {
-                    AX_LOG_ERROR("player", "net host failed: {}", network->LastError());
+                    STRINGRA_LOG_ERROR("player", "net host failed: {}", network->LastError());
                 } else {
-                    AX_LOG_INFO("player", "net server listening on port {}",
+                    STRINGRA_LOG_INFO("player", "net server listening on port {}",
                                 network->Status().port);
                 }
             }
         } else {
             std::string host = "127.0.0.1";
-            std::uint16_t port = static_cast<std::uint16_t>(ax::net::kDefaultPort);
+            std::uint16_t port = static_cast<std::uint16_t>(stringra::net::kDefaultPort);
             if (!ParseHostPort(options.netConnect, host, port)) {
-                AX_LOG_CRITICAL("player", "invalid --net-connect: {}", options.netConnect);
+                STRINGRA_LOG_CRITICAL("player", "invalid --net-connect: {}", options.netConnect);
             } else {
                 config.address = host.empty() ? "127.0.0.1" : host;
                 config.port = port;
                 if (!network->StartClient(*pie.RuntimeWorld(), config)) {
-                    AX_LOG_ERROR("player", "net connect failed: {}", network->LastError());
+                    STRINGRA_LOG_ERROR("player", "net connect failed: {}", network->LastError());
                 } else {
-                    AX_LOG_INFO("player", "net client connecting to {}:{}",
+                    STRINGRA_LOG_INFO("player", "net client connecting to {}:{}",
                                 config.address, config.port);
                 }
             }
@@ -409,9 +409,9 @@ int main(int argc, char** argv) {
 #endif
 
     // ---- 主循环 ----
-    ax::FrameClock clock;
-    ax::render::SceneRenderer renderer;
-    ax::render::SceneRenderer::Stats lastRenderStats{};
+    stringra::FrameClock clock;
+    stringra::render::SceneRenderer renderer;
+    stringra::render::SceneRenderer::Stats lastRenderStats{};
     std::size_t lastEntityCount = 0;
 
     double lastTitleUpdate = 0.0;
@@ -420,28 +420,28 @@ int main(int argc, char** argv) {
     while (true) {
         platform->PumpEvents();
         if (window->WantsClose() || platform->WantsQuit()) break;
-        if (platform->Input().WasKeyPressed(ax::Key::Escape)) {
-            AX_LOG_INFO("player", "escape pressed, exiting");
+        if (platform->Input().WasKeyPressed(stringra::Key::Escape)) {
+            STRINGRA_LOG_INFO("player", "escape pressed, exiting");
             break;
         }
 
         clock.Tick();
-        const ax::FrameTimeStats& stats = clock.Stats();
+        const stringra::FrameTimeStats& stats = clock.Stats();
 
         // 逻辑 → 物理 → 音频
-#if defined(AX_NET_AVAILABLE)
+#if defined(STRINGRA_NET_AVAILABLE)
         if (network != nullptr) network->Tick(stats.deltaSeconds);
 #endif
         pie.Tick(stats.deltaSeconds);
 
-        ax::scene::World* runtimeWorld = pie.RuntimeWorld();
+        stringra::scene::World* runtimeWorld = pie.RuntimeWorld();
         if (runtimeWorld == nullptr) break;
 
         const float width  = static_cast<float>(window->GetPixelWidth());
         const float height = static_cast<float>(window->GetPixelHeight());
         const float aspect = width / std::max(1.0f, height);
 
-        ax::render::Camera camera;
+        stringra::render::Camera camera;
         if (!BuildRuntimeCamera(*runtimeWorld, camera)) {
             // 理论上 Start 已校验相机存在；缺省视角避免黑屏硬崩。
             camera.position = glm::vec3(0.0f, 4.0f, 10.0f);
@@ -451,7 +451,7 @@ int main(int argc, char** argv) {
         renderer.Clear();
         renderer.SetCamera(camera, aspect);
         renderer.SetSampler(cache.Sampler());
-        ax::editor::SubmitSceneDraws(*runtimeWorld, renderer, cache);
+        stringra::editor::SubmitSceneDraws(*runtimeWorld, renderer, cache);
 
         device->BeginFrame();
         device->ClearBackbuffer(0.12f, 0.14f, 0.18f, 1.0f, 1.0f);
@@ -470,27 +470,27 @@ int main(int argc, char** argv) {
         }
         if (stats.totalSeconds - lastTitleUpdate >= 0.5) {
             lastTitleUpdate = stats.totalSeconds;
-            window->SetTitle(fmt::format("Axiom Player | {} | {:.0f} FPS",
+            window->SetTitle(fmt::format("Stringra Player | {} | {:.0f} FPS",
                                          project.Name(), stats.smoothedFps));
         }
 
         if (options.maxFrames > 0 &&
             stats.frameIndex >= static_cast<std::uint64_t>(options.maxFrames)) {
-            AX_LOG_INFO("player", "--frames limit reached ({})", options.maxFrames);
+            STRINGRA_LOG_INFO("player", "--frames limit reached ({})", options.maxFrames);
             break;
         }
         if (options.durationSeconds > 0.0 && stats.totalSeconds >= options.durationSeconds) {
-            AX_LOG_INFO("player", "--duration limit reached ({:.1f}s)", options.durationSeconds);
+            STRINGRA_LOG_INFO("player", "--duration limit reached ({:.1f}s)", options.durationSeconds);
             break;
         }
     }
 
-    const ax::FrameTimeStats& finalStats = clock.Stats();
-    AX_LOG_INFO("player", "player shutting down after {} frames", finalStats.frameIndex);
+    const stringra::FrameTimeStats& finalStats = clock.Stats();
+    STRINGRA_LOG_INFO("player", "player shutting down after {} frames", finalStats.frameIndex);
     WriteStats(finalStats.smoothedFps, finalStats.frameTimeP95Ms, lastRenderStats,
                lastEntityCount, pie);
 
-#if defined(AX_NET_AVAILABLE)
+#if defined(STRINGRA_NET_AVAILABLE)
     if (network != nullptr) network->Stop();
 #endif
     pie.Stop();
@@ -500,7 +500,7 @@ int main(int argc, char** argv) {
     window = nullptr;
     platform.reset();
 
-    ax::Log::Flush();
-    ax::Log::Shutdown();
+    stringra::Log::Flush();
+    stringra::Log::Shutdown();
     return 0;
 }

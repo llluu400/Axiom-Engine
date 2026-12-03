@@ -1,6 +1,6 @@
-#include "ax/assets/ResourceManager.h"
+#include "stringra/assets/ResourceManager.h"
 
-namespace ax::assets {
+namespace stringra::assets {
 
 ResourceManager& ResourceManager::Instance() {
     static ResourceManager instance;
@@ -13,4 +13,4 @@ void ResourceManager::UnloadAll() {
     }
 }
 
-} // namespace ax::assets
+} // namespace stringra::assets

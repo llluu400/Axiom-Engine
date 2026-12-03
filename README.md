@@ -1,16 +1,18 @@
-# Axiom Engine
+# 弦界引擎 Stringra
+
+> 曾用名 Axiom Engine；2026-12 起统一为「弦界引擎（Stringra）」，代码前缀 `stringra`。
 
 通用 3D 游戏引擎与可视化编辑器的 MVP 实现。当前阶段：**M9 网络层 + M10 发布工程化**。
 
 ## 当前可用内容（M10）
 
 - **渲染**：D3D11（FL11_0）后端、Blinn-Phong 材质、内置网格与着色器、纹理、方向光 + 最多 8 个点光、WARP 降级
-- **场景**：entt ECS、层级、`.axscene.json` 序列化、场景往返
-- **资源**：`.meta` 旁车、AssetId、PNG/OBJ/GLTF/`.axmat`/WAV 导入、缺失资源洋红占位
-- **编辑器**（`axiom_editor.exe`）：Docking 布局、Hierarchy/Inspector/Viewport/Asset Browser/Console/Stats/Network 面板、Gizmo、命令栈撤销/重做、PIE
+- **场景**：entt ECS、层级、`.sgrscene.json` 序列化、场景往返
+- **资源**：`.meta` 旁车、AssetId、PNG/OBJ/GLTF/`.sgrmat`/WAV 导入、缺失资源洋红占位
+- **编辑器**（`stringra_editor.exe`）：Docking 布局、Hierarchy/Inspector/Viewport/Asset Browser/Console/Stats/Network 面板、Gizmo、命令栈撤销/重做、PIE
 - **运行时**：Jolt 物理（固定步长 1/60 + 插值 + 调试线）、miniaudio 3D 音频、C ABI 逻辑模块与热重载
-- **网络（M9）**：ENet + `INetTransport` 抽象、握手/心跳/超时/重连、协议版本校验、权威 Transform 复制、延迟/丢包模拟、Network 面板、`axiom_server.exe`
-- **Player**（`axiom_player.exe`）：加载项目/场景直接运行；支持 `--net-host`/`--net-connect` 与 `--portable`
+- **网络（M9）**：ENet + `INetTransport` 抽象、握手/心跳/超时/重连、协议版本校验、权威 Transform 复制、延迟/丢包模拟、Network 面板、`stringra_server.exe`
+- **Player**（`stringra_player.exe`）：加载项目/场景直接运行；支持 `--net-host`/`--net-connect` 与 `--portable`
 - **示例**：`samples/hello_scene`（地面、动态球堆、贴图模型、音频、示例逻辑模块）、`samples/minimal`
 - **发布（M10）**：Release `/MT` + `x64-windows-static`，不依赖 VC runtime；portable zip 为主产物，可选符号包与 Inno Setup 安装器，附 `SHA256SUMS.txt` 与 `licenses/`
 - Catch2 单元/集成测试、GitHub Actions Windows CI 与 tag Release
@@ -32,10 +34,10 @@ powershell -ExecutionPolicy Bypass -File tools\bootstrap.ps1
 powershell -ExecutionPolicy Bypass -File tools\build.ps1 -Preset windows-x64-debug
 
 # 3) 启动编辑器并打开示例项目
-out\build\windows-x64-debug\bin\axiom_editor.exe --project samples\hello_scene\hello_scene.axproj
+out\build\windows-x64-debug\bin\stringra_editor.exe --project samples\hello_scene\hello_scene.sgrproj
 
 # 4) 直接运行示例（Player，ESC 退出；--frames 200 用于冒烟）
-out\build\windows-x64-debug\bin\axiom_player.exe --project samples\hello_scene\hello_scene.axproj --frames 200
+out\build\windows-x64-debug\bin\stringra_player.exe --project samples\hello_scene\hello_scene.sgrproj --frames 200
 
 # 5) 测试
 powershell -ExecutionPolicy Bypass -File tools\test.ps1 -Preset windows-x64-debug
@@ -45,7 +47,7 @@ powershell -ExecutionPolicy Bypass -File tools\test.ps1 -Preset windows-x64-debu
 
 ```powershell
 pwsh tools\package.ps1 -Preset windows-x64-release
-# 产物：dist/axiom-mvp-0.1.0-portable.zip + dist/SHA256SUMS.txt
+# 产物：dist/stringra-mvp-0.1.0-portable.zip + dist/SHA256SUMS.txt
 
 # 可选：符号包 + Inno Setup 安装器（需安装 Inno Setup 6）
 pwsh tools\package.ps1 -SkipBuild -Symbols -Installer
@@ -55,10 +57,10 @@ pwsh tools\package.ps1 -SkipBuild -Symbols -Installer
 
 ```powershell
 # 终端 A：无窗口权威服务器
-out\build\windows-x64-release\bin\axiom_server.exe --scene samples\hello_scene\scenes\main.axscene.json --port 7777
+out\build\windows-x64-release\bin\stringra_server.exe --scene samples\hello_scene\scenes\main.sgrscene.json --port 7777
 
 # 终端 B / C：两个客户端
-out\build\windows-x64-release\bin\axiom_player.exe --project samples\hello_scene\hello_scene.axproj --net-connect 127.0.0.1:7777
+out\build\windows-x64-release\bin\stringra_player.exe --project samples\hello_scene\hello_scene.sgrproj --net-connect 127.0.0.1:7777
 ```
 
 也可在编辑器 Play 后通过 Network 面板 Host/Join；详见《引擎使用说明》第 12 章（网络）与第 13 章（发布与安装）。

@@ -1,4 +1,4 @@
-# Axiom Engine M10 之后路线图与执行计划（M11–M19）
+# Stringra M10 之后路线图与执行计划（M11–M19）
 
 > **文档状态：计划已登记，M11–M19 均未启动。**
 > 唯一启动前置：M10 发布工程化通过干净 Windows 真机验证（AC-36–AC-41、门禁 G10）。
@@ -63,7 +63,7 @@
   2. AC-37：`dumpbin /dependents` 无 VC runtime 依赖；
   3. AC-39：Inno Setup 安装/卸载残留检查；
   4. AC-40：推送 `v*` tag 验证 Release CI 与 GitHub Release；
-  5. AC-41：默认 `%LOCALAPPDATA%\Axiom` 与 `--portable` 数据目录；
+  5. AC-41：默认 `%LOCALAPPDATA%\Stringra` 与 `--portable` 数据目录；
   6. 同时补做 M9 的 AC-31/34/35 双机联机与 Network 面板实测。
 
 > 上述结果回填 `docs/04-acceptance.md` 第 11 节并关闭 G10 后，才可请求 M11 规格确认。
@@ -99,7 +99,7 @@
 **范围**：
 
 - 项目管理器/启动器：新建、打开、最近项目、模板、示例项目。
-- 设置系统：图形、音频、编辑器、快捷键；持久化到 `%LOCALAPPDATA%\Axiom`，支持 `--portable`。
+- 设置系统：图形、音频、编辑器、快捷键；持久化到 `%LOCALAPPDATA%\Stringra`，支持 `--portable`。
 - 输入映射资产：动作名到键位/手柄，逻辑模块不硬编码键码；手柄接口预留。
 - 资源与着色器热重载：纹理、材质、着色器修改后不重启编辑器。
 - 崩溃转储：minidump；一键导出诊断包（日志、系统信息、版本、配置，脱敏）。

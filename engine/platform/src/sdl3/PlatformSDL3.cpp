@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <string>
 
-namespace ax::sdl3 {
+namespace stringra::sdl3 {
 
 SdlPlatform::SdlPlatform() = default;
 
@@ -163,9 +163,9 @@ void SdlPlatform::SetRelativeMouseMode(bool enabled) {
     }
 }
 
-} // namespace ax::sdl3
+} // namespace stringra::sdl3
 
-namespace ax {
+namespace stringra {
 
 Result<std::unique_ptr<IPlatform>> CreatePlatform() {
     auto platform = std::make_unique<sdl3::SdlPlatform>();
@@ -190,4 +190,4 @@ std::string GetExecutableDirectory() {
     return result;
 }
 
-} // namespace ax
+} // namespace stringra

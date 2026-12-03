@@ -1,8 +1,8 @@
-#include "ax/editor_core/ConsoleLogSink.h"
+#include "stringra/editor_core/ConsoleLogSink.h"
 
-namespace ax::editor {
+namespace stringra::editor {
 
-void ConsoleLogSink::Write(const ax::LogEntry& entry) {
+void ConsoleLogSink::Write(const stringra::LogEntry& entry) {
     std::lock_guard<std::mutex> lock(mutex_);
     entries_.push_back(entry);
     while (entries_.size() > kMaxEntries) {
@@ -11,12 +11,12 @@ void ConsoleLogSink::Write(const ax::LogEntry& entry) {
     ++version_;
 }
 
-std::vector<ax::LogEntry> ConsoleLogSink::Snapshot() const {
+std::vector<stringra::LogEntry> ConsoleLogSink::Snapshot() const {
     std::lock_guard<std::mutex> lock(mutex_);
-    return std::vector<ax::LogEntry>(entries_.begin(), entries_.end());
+    return std::vector<stringra::LogEntry>(entries_.begin(), entries_.end());
 }
 
-bool ConsoleLogSink::PassesFilter(const ax::LogEntry& entry) const {
+bool ConsoleLogSink::PassesFilter(const stringra::LogEntry& entry) const {
     if (static_cast<std::int8_t>(entry.level) < static_cast<std::int8_t>(minLevel_)) {
         return false;
     }
@@ -26,9 +26,9 @@ bool ConsoleLogSink::PassesFilter(const ax::LogEntry& entry) const {
     return true;
 }
 
-std::vector<ax::LogEntry> ConsoleLogSink::SnapshotFiltered() const {
+std::vector<stringra::LogEntry> ConsoleLogSink::SnapshotFiltered() const {
     std::lock_guard<std::mutex> lock(mutex_);
-    std::vector<ax::LogEntry> out;
+    std::vector<stringra::LogEntry> out;
     out.reserve(entries_.size());
     for (const auto& entry : entries_) {
         if (PassesFilter(entry)) out.push_back(entry);
@@ -42,7 +42,7 @@ void ConsoleLogSink::Clear() {
     ++version_;
 }
 
-void ConsoleLogSink::SetLevelFilter(ax::LogLevel minLevel) {
+void ConsoleLogSink::SetLevelFilter(stringra::LogLevel minLevel) {
     std::lock_guard<std::mutex> lock(mutex_);
     minLevel_ = minLevel;
     ++version_;
@@ -54,7 +54,7 @@ void ConsoleLogSink::SetCategoryFilter(std::string category) {
     ++version_;
 }
 
-ax::LogLevel ConsoleLogSink::LevelFilter() const {
+stringra::LogLevel ConsoleLogSink::LevelFilter() const {
     std::lock_guard<std::mutex> lock(mutex_);
     return minLevel_;
 }
@@ -69,4 +69,4 @@ std::uint64_t ConsoleLogSink::Version() const {
     return version_;
 }
 
-} // namespace ax::editor
+} // namespace stringra::editor

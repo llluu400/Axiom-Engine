@@ -2,23 +2,23 @@
 
 #include "EditorApp.h"
 
-#include "ax/core/Log.h"
-#include "ax/editor_core/BuiltinAssets.h"
-#include "ax/editor_core/ConsoleLogSink.h"
-#include "ax/editor_core/EditorCommands.h"
-#include "ax/editor_core/Gizmo.h"
+#include "stringra/core/Log.h"
+#include "stringra/editor_core/BuiltinAssets.h"
+#include "stringra/editor_core/ConsoleLogSink.h"
+#include "stringra/editor_core/EditorCommands.h"
+#include "stringra/editor_core/Gizmo.h"
 
 #include <functional>
 #include <string>
 #include <vector>
 
-namespace ax::editor {
+namespace stringra::editor {
 
 class MenuBarPanel final : public IEditorPanel {
 public:
     const char* GetName() const override { return "MenuBar"; }
     bool&       Visibility() override { return visible_; }
-    void        OnDraw(ax::editor::EditorContext& ctx) override;
+    void        OnDraw(stringra::editor::EditorContext& ctx) override;
 
     std::function<void()> onNewScene;
     std::function<void()> onLoadScene;
@@ -48,39 +48,39 @@ class HierarchyPanel final : public IEditorPanel {
 public:
     const char* GetName() const override { return "Hierarchy"; }
     bool&       Visibility() override { return visible_; }
-    void        OnDraw(ax::editor::EditorContext& ctx) override;
+    void        OnDraw(stringra::editor::EditorContext& ctx) override;
 
     // 全局 Ctrl+D 调用；对当前选中执行 Duplicate（保持可见性无关）。
-    void DuplicateSelected(ax::editor::EditorContext& ctx);
+    void DuplicateSelected(stringra::editor::EditorContext& ctx);
 
 private:
-    void DrawEntityNode(ax::editor::EditorContext& ctx, const ax::scene::Entity& entity);
-    void DrawSearchResults(ax::editor::EditorContext& ctx);
-    void DrawEntityContextMenu(ax::editor::EditorContext& ctx,
-                               const ax::scene::Entity& entity, const std::string& label);
-    void DrawEntityDragDrop(ax::editor::EditorContext& ctx,
-                            const ax::scene::Entity& entity, const std::string& label);
-    void DrawCreateMenu(ax::editor::EditorContext& ctx, ax::scene::Entity parent);
-    void CreateEntity(ax::editor::EditorContext& ctx, std::string_view name,
-                      ax::EntityId meshId, bool camera, bool dirLight, bool pointLight,
-                      ax::EntityId parent = ax::kInvalidEntityId,
+    void DrawEntityNode(stringra::editor::EditorContext& ctx, const stringra::scene::Entity& entity);
+    void DrawSearchResults(stringra::editor::EditorContext& ctx);
+    void DrawEntityContextMenu(stringra::editor::EditorContext& ctx,
+                               const stringra::scene::Entity& entity, const std::string& label);
+    void DrawEntityDragDrop(stringra::editor::EditorContext& ctx,
+                            const stringra::scene::Entity& entity, const std::string& label);
+    void DrawCreateMenu(stringra::editor::EditorContext& ctx, stringra::scene::Entity parent);
+    void CreateEntity(stringra::editor::EditorContext& ctx, std::string_view name,
+                      stringra::EntityId meshId, bool camera, bool dirLight, bool pointLight,
+                      stringra::EntityId parent = stringra::kInvalidEntityId,
                       bool audioSource = false);
 
     // M5-2：换父时保持世界变换（newLocal = inverse(newParentWorld) * oldWorld）。
-    void ReparentPreservingWorld(ax::editor::EditorContext& ctx,
-                                 const ax::scene::Entity& child,
-                                 const ax::scene::Entity& newParent);
+    void ReparentPreservingWorld(stringra::editor::EditorContext& ctx,
+                                 const stringra::scene::Entity& child,
+                                 const stringra::scene::Entity& newParent);
     // 深拷贝子树；newParent 为空则作为根。返回克隆的根实体。
-    ax::scene::Entity CopySubtree(ax::editor::EditorContext& ctx,
-                                  const ax::scene::Entity& source,
-                                  const ax::scene::Entity& newParent);
-    ax::scene::Entity DuplicateEntity(ax::editor::EditorContext& ctx,
-                                      const ax::scene::Entity& source);
+    stringra::scene::Entity CopySubtree(stringra::editor::EditorContext& ctx,
+                                  const stringra::scene::Entity& source,
+                                  const stringra::scene::Entity& newParent);
+    stringra::scene::Entity DuplicateEntity(stringra::editor::EditorContext& ctx,
+                                      const stringra::scene::Entity& source);
     // node 是否在 root 的子树内（含 root 自身），用于拖拽循环检测。
-    [[nodiscard]] bool IsInSubtree(const ax::scene::Entity& node,
-                                   const ax::scene::Entity& root) const;
+    [[nodiscard]] bool IsInSubtree(const stringra::scene::Entity& node,
+                                   const stringra::scene::Entity& root) const;
 
-    ax::scene::Entity renaming_;
+    stringra::scene::Entity renaming_;
     std::string       renameBuffer_;
     bool              openRename_ = false;
     char              searchBuffer_[128] = {};
@@ -93,20 +93,20 @@ public:
     bool&       Visibility() override { return visible_; }
 
     void SetResources(GpuResourceCache* resources) { resources_ = resources; }
-    void OnRender(ax::editor::EditorContext& ctx) override;
-    void OnDraw(ax::editor::EditorContext& ctx) override;
+    void OnRender(stringra::editor::EditorContext& ctx) override;
+    void OnDraw(stringra::editor::EditorContext& ctx) override;
 
     [[nodiscard]] bool IsHovered() const { return hovered_; }
 
 private:
-    void EnsureTarget(ax::render::IRenderDevice& device, int width, int height);
-    void ReleaseTarget(ax::render::IRenderDevice& device);
+    void EnsureTarget(stringra::render::IRenderDevice& device, int width, int height);
+    void ReleaseTarget(stringra::render::IRenderDevice& device);
 
     GpuResourceCache* resources_ = nullptr;
 
-    ax::render::TextureHandle      colorTexture_ = ax::render::kInvalidTexture;
-    ax::render::TextureHandle      depthTexture_ = ax::render::kInvalidTexture;
-    ax::render::RenderTargetHandle renderTarget_ = ax::render::kInvalidRenderTarget;
+    stringra::render::TextureHandle      colorTexture_ = stringra::render::kInvalidTexture;
+    stringra::render::TextureHandle      depthTexture_ = stringra::render::kInvalidTexture;
+    stringra::render::RenderTargetHandle renderTarget_ = stringra::render::kInvalidRenderTarget;
 
     int  width_ = 0;
     int  height_ = 0;
@@ -122,23 +122,23 @@ private:
     float  dragStartY_   = 0.0f;
 
     // M6-4 Gizmo（屏幕坐标相对视口左上角）
-    ax::editor::GizmoMode  gizmoMode_  = ax::editor::GizmoMode::Translate;
-    ax::editor::GizmoSpace gizmoSpace_ = ax::editor::GizmoSpace::World;
+    stringra::editor::GizmoMode  gizmoMode_  = stringra::editor::GizmoMode::Translate;
+    stringra::editor::GizmoSpace gizmoSpace_ = stringra::editor::GizmoSpace::World;
 
     bool                      gizmoDragging_ = false;
-    ax::editor::GizmoAxis     gizmoAxis_     = ax::editor::GizmoAxis::None;
-    ax::EntityId              gizmoEntity_   = ax::kInvalidEntityId;
-    ax::editor::TransformState gizmoBefore_{};
-    ax::editor::GizmoLayout   gizmoStartLayout_{};
+    stringra::editor::GizmoAxis     gizmoAxis_     = stringra::editor::GizmoAxis::None;
+    stringra::EntityId              gizmoEntity_   = stringra::kInvalidEntityId;
+    stringra::editor::TransformState gizmoBefore_{};
+    stringra::editor::GizmoLayout   gizmoStartLayout_{};
     glm::vec2                 gizmoStartMouse_{0.0f};
     glm::vec2                 gizmoOriginScreen_{0.0f};
     glm::vec2                 gizmoAxisEndScreen_{0.0f};
 
     // 返回 true 表示本帧鼠标已被 Gizmo 消费（不应再做选择/框选）。
-    bool HandleGizmo(ax::editor::EditorContext& ctx, float itemMinX, float itemMinY,
+    bool HandleGizmo(stringra::editor::EditorContext& ctx, float itemMinX, float itemMinY,
                      float mouseX, float mouseY, bool imageHovered,
                      bool overToolbar);
-    void DrawGizmoOverlay(ax::editor::EditorContext& ctx,
+    void DrawGizmoOverlay(stringra::editor::EditorContext& ctx,
                           float itemMinX, float itemMinY);
 };
 
@@ -146,7 +146,7 @@ class InspectorPanel final : public IEditorPanel {
 public:
     const char* GetName() const override { return "Inspector"; }
     bool&       Visibility() override { return visible_; }
-    void        OnDraw(ax::editor::EditorContext& ctx) override;
+    void        OnDraw(stringra::editor::EditorContext& ctx) override;
 
 private:
     bool visible_ = true;
@@ -156,7 +156,7 @@ class ConsolePanel final : public IEditorPanel {
 public:
     const char* GetName() const override { return "Console"; }
     bool&       Visibility() override { return visible_; }
-    void        OnDraw(ax::editor::EditorContext& ctx) override;
+    void        OnDraw(stringra::editor::EditorContext& ctx) override;
 
 private:
     bool        visible_    = true;
@@ -170,7 +170,7 @@ class StatsPanel final : public IEditorPanel {
 public:
     const char* GetName() const override { return "Stats"; }
     bool&       Visibility() override { return visible_; }
-    void        OnDraw(ax::editor::EditorContext& ctx) override;
+    void        OnDraw(stringra::editor::EditorContext& ctx) override;
 
     float frameTimeMs = 0.0f;
     float fps = 0.0f;
@@ -185,7 +185,7 @@ class NetworkPanel final : public IEditorPanel {
 public:
     const char* GetName() const override { return "Network"; }
     bool&       Visibility() override { return visible_; }
-    void        OnDraw(ax::editor::EditorContext& ctx) override;
+    void        OnDraw(stringra::editor::EditorContext& ctx) override;
 
 private:
     bool  visible_ = true;
@@ -200,14 +200,14 @@ class AssetBrowserPanel final : public IEditorPanel {
 public:
     const char* GetName() const override { return "Asset Browser"; }
     bool&       Visibility() override { return visible_; }
-    void        OnDraw(ax::editor::EditorContext& ctx) override;
+    void        OnDraw(stringra::editor::EditorContext& ctx) override;
 
 private:
     bool        visible_  = true;
     bool        gridView_ = true;
     int         typeFilter_ = 0;  // 0=All, 1=Texture, 2=Mesh, 3=Material, 4=Audio
     char        searchBuffer_[128] = {};
-    ax::AssetId selected_ = 0;
+    stringra::AssetId selected_ = 0;
 };
 
-} // namespace ax::editor
+} // namespace stringra::editor

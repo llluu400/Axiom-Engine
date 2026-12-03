@@ -1,9 +1,9 @@
-#include "ax/editor_core/Gizmo.h"
+#include "stringra/editor_core/Gizmo.h"
 
 #include <algorithm>
 #include <cmath>
 
-namespace ax::editor {
+namespace stringra::editor {
 
 namespace {
 
@@ -32,7 +32,7 @@ GizmoLayout BuildGizmoLayout(const glm::mat4& entityWorld, GizmoSpace space) {
     return layout;
 }
 
-std::optional<glm::vec2> ProjectToScreen(const ax::render::Camera& camera,
+std::optional<glm::vec2> ProjectToScreen(const stringra::render::Camera& camera,
                                          float aspect, const glm::vec3& world,
                                          float screenWidth, float screenHeight) {
     const glm::mat4 viewProjection = camera.ViewProjectionMatrix(aspect);
@@ -53,7 +53,7 @@ float DistancePointSegment2D(glm::vec2 point, glm::vec2 a, glm::vec2 b) {
     return glm::length(point - (a + ab * t));
 }
 
-std::vector<GizmoAxisScreen> BuildAxisScreens(const ax::render::Camera& camera,
+std::vector<GizmoAxisScreen> BuildAxisScreens(const stringra::render::Camera& camera,
                                               float aspect,
                                               const GizmoLayout& layout,
                                               float screenWidth,
@@ -87,7 +87,7 @@ std::vector<GizmoAxisScreen> BuildAxisScreens(const ax::render::Camera& camera,
     return screens;
 }
 
-GizmoAxis PickGizmoAxis(const ax::render::Camera& camera, float aspect,
+GizmoAxis PickGizmoAxis(const stringra::render::Camera& camera, float aspect,
                         const GizmoLayout& layout, float screenWidth,
                         float screenHeight, glm::vec2 mouse, float pixelRadius) {
     const auto screens = BuildAxisScreens(camera, aspect, layout, screenWidth,
@@ -173,4 +173,4 @@ float ComputeScaleFactor(glm::vec2 origin, glm::vec2 axisEnd, glm::vec2 start,
     return std::max(0.01f, 1.0f + along / axisLength);
 }
 
-} // namespace ax::editor
+} // namespace stringra::editor

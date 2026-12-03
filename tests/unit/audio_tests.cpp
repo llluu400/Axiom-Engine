@@ -1,10 +1,10 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
-#include "ax/audio/AudioSystem.h"
-#include "ax/scene/World.h"
-#include "ax/scene/components/AudioSourceComponent.h"
-#include "ax/scene/components/TransformComponent.h"
+#include "stringra/audio/AudioSystem.h"
+#include "stringra/scene/World.h"
+#include "stringra/scene/components/AudioSourceComponent.h"
+#include "stringra/scene/components/TransformComponent.h"
 
 #include <cstdint>
 #include <filesystem>
@@ -15,7 +15,7 @@ namespace {
 
 std::string WriteSilentWav() {
     namespace fs = std::filesystem;
-    const fs::path path = fs::temp_directory_path() / "ax_audio_silence.wav";
+    const fs::path path = fs::temp_directory_path() / "stringra_audio_silence.wav";
 
     constexpr uint32_t sampleRate = 44100;
     constexpr uint16_t channels = 1;
@@ -51,12 +51,12 @@ std::string WriteSilentWav() {
     return path.string();
 }
 
-ax::scene::Entity AddAudioEntity(ax::scene::World& world, ax::AssetId clip) {
+stringra::scene::Entity AddAudioEntity(stringra::scene::World& world, stringra::AssetId clip) {
     auto entity = world.CreateEntity("Audio");
-    entity.Add<ax::scene::TransformComponent>();
-    ax::scene::AudioSourceComponent source;
+    entity.Add<stringra::scene::TransformComponent>();
+    stringra::scene::AudioSourceComponent source;
     source.clip = clip;
-    entity.Add<ax::scene::AudioSourceComponent>() = source;
+    entity.Add<stringra::scene::AudioSourceComponent>() = source;
     return entity;
 }
 
@@ -64,15 +64,15 @@ ax::scene::Entity AddAudioEntity(ax::scene::World& world, ax::AssetId clip) {
 
 TEST_CASE("Audio: null-device lifecycle and boundaries", "[audio]") {
     const std::string wavPath = WriteSilentWav();
-    ax::scene::World world;
+    stringra::scene::World world;
     auto entity = AddAudioEntity(world, 42);
 
-    ax::audio::AudioSystem::Desc desc;
+    stringra::audio::AudioSystem::Desc desc;
     desc.nullDevice = true;
-    desc.resolveClip = [wavPath](ax::AssetId id) {
+    desc.resolveClip = [wavPath](stringra::AssetId id) {
         return id == 42 ? wavPath : std::string();
     };
-    ax::audio::AudioSystem audio(world, desc);
+    stringra::audio::AudioSystem audio(world, desc);
     REQUIRE(audio.IsValid());
     CHECK(audio.MasterVolume() == Catch::Approx(1.0f));
 
@@ -105,42 +105,42 @@ TEST_CASE("Audio: null-device lifecycle and boundaries", "[audio]") {
 }
 
 TEST_CASE("Audio: invalid clip and unresolved clip", "[audio]") {
-    ax::scene::World world;
+    stringra::scene::World world;
     auto noClip = AddAudioEntity(world, 0);
     auto unknownClip = AddAudioEntity(world, 99);
 
-    ax::audio::AudioSystem::Desc desc;
+    stringra::audio::AudioSystem::Desc desc;
     desc.nullDevice = true;
-    desc.resolveClip = [](ax::AssetId) { return std::string(); };
-    ax::audio::AudioSystem audio(world, desc);
+    desc.resolveClip = [](stringra::AssetId) { return std::string(); };
+    stringra::audio::AudioSystem audio(world, desc);
     REQUIRE(audio.IsValid());
 
     auto result = audio.Play(noClip.uuid);
     REQUIRE_FALSE(result.ok());
-    CHECK(result.error().code == ax::ErrorCode::InvalidArgument);
+    CHECK(result.error().code == stringra::ErrorCode::InvalidArgument);
 
     result = audio.Play(unknownClip.uuid);
     REQUIRE_FALSE(result.ok());
-    CHECK(result.error().code == ax::ErrorCode::NotFound);
+    CHECK(result.error().code == stringra::ErrorCode::NotFound);
 
-    CHECK_FALSE(audio.Play(ax::kInvalidEntityId).ok());
+    CHECK_FALSE(audio.Play(stringra::kInvalidEntityId).ok());
 }
 
 TEST_CASE("Audio: playOnStart and spatialized voice", "[audio]") {
     const std::string wavPath = WriteSilentWav();
-    ax::scene::World world;
+    stringra::scene::World world;
     auto entity = AddAudioEntity(world, 7);
-    entity.Get<ax::scene::AudioSourceComponent>()->playOnStart = true;
-    entity.Get<ax::scene::AudioSourceComponent>()->spatialized = true;
+    entity.Get<stringra::scene::AudioSourceComponent>()->playOnStart = true;
+    entity.Get<stringra::scene::AudioSourceComponent>()->spatialized = true;
 
     auto listener = world.CreateEntity("Listener");
-    listener.Add<ax::scene::TransformComponent>();
-    listener.Add<ax::scene::AudioListenerComponent>();
+    listener.Add<stringra::scene::TransformComponent>();
+    listener.Add<stringra::scene::AudioListenerComponent>();
 
-    ax::audio::AudioSystem::Desc desc;
+    stringra::audio::AudioSystem::Desc desc;
     desc.nullDevice = true;
-    desc.resolveClip = [wavPath](ax::AssetId) { return wavPath; };
-    ax::audio::AudioSystem audio(world, desc);
+    desc.resolveClip = [wavPath](stringra::AssetId) { return wavPath; };
+    stringra::audio::AudioSystem audio(world, desc);
     REQUIRE(audio.IsValid());
 
     audio.PlayAllOnStart();

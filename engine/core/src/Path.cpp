@@ -1,4 +1,4 @@
-#include "ax/core/Path.h"
+#include "stringra/core/Path.h"
 
 #include <algorithm>
 #include <cctype>
@@ -32,7 +32,7 @@ bool HasPrefixPath(std::string_view path, std::string_view prefix) {
 
 } // namespace
 
-namespace ax {
+namespace stringra {
 
 std::string NormalizePath(std::string_view path) {
     if (path.empty()) {
@@ -174,4 +174,4 @@ Result<std::string> ToProjectRelativePath(std::string_view projectRoot,
     return relative;
 }
 
-} // namespace ax
+} // namespace stringra

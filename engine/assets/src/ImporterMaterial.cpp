@@ -1,6 +1,6 @@
-#include "ax/assets/Importer.h"
+#include "stringra/assets/Importer.h"
 
-#include "ax/core/Path.h"
+#include "stringra/core/Path.h"
 
 #include <nlohmann/json.hpp>
 
@@ -8,7 +8,7 @@
 #include <fstream>
 #include <string>
 
-namespace ax::assets {
+namespace stringra::assets {
 
 namespace {
 
@@ -37,7 +37,7 @@ Result<MaterialAsset> ImportMaterial(std::string_view absolutePath) {
     try {
         file >> j;
     } catch (const std::exception& e) {
-        return MakeError(ErrorCode::ParseError, "invalid .axmat json: " + std::string(e.what()),
+        return MakeError(ErrorCode::ParseError, "invalid .sgrmat json: " + std::string(e.what()),
                          path);
     }
 
@@ -62,4 +62,4 @@ Result<MaterialAsset> ImportMaterial(std::string_view absolutePath) {
     return material;
 }
 
-} // namespace ax::assets
+} // namespace stringra::assets

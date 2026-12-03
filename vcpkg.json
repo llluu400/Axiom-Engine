@@ -1,7 +1,7 @@
 {
-  "name": "axiom-engine",
+  "name": "stringra-engine",
   "version-string": "0.1.0",
-  "description": "Axiom game engine and editor (M1 skeleton)",
+  "description": "Stringra game engine and editor (M1 skeleton)",
   "dependencies": [
     {
       "name": "sdl3",

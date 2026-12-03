@@ -1,8 +1,8 @@
-#include "ax/assets/AssetDatabase.h"
+#include "stringra/assets/AssetDatabase.h"
 
-#include "ax/core/Log.h"
-#include "ax/core/Path.h"
-#include "ax/core/Uuid.h"
+#include "stringra/core/Log.h"
+#include "stringra/core/Path.h"
+#include "stringra/core/Uuid.h"
 
 #include <nlohmann/json.hpp>
 
@@ -14,7 +14,7 @@
 #include <unordered_set>
 #include <utility>
 
-namespace ax {
+namespace stringra {
 
 namespace {
 
@@ -231,7 +231,7 @@ Result<void> AssetDatabase::WriteMeta(const AssetMeta& meta) const {
     }
 
     json j;
-    j["schema"]     = "axiom.asset";
+    j["schema"]     = "stringra.asset";
     j["version"]    = 1;
     j["id"]         = ToHexId(meta.id);
     j["type"]       = ToString(meta.type);
@@ -261,7 +261,7 @@ Result<void> AssetDatabase::Rescan() {
     if (!fs::exists(assetRoot)) {
         // 空项目：没有 assets/ 目录不算错误。
         ++generation_;
-        AX_LOG_INFO("asset", "asset root does not exist yet: {}", assetRoot);
+        STRINGRA_LOG_INFO("asset", "asset root does not exist yet: {}", assetRoot);
         return {};
     }
     if (!fs::is_directory(assetRoot)) {
@@ -384,7 +384,7 @@ Result<void> AssetDatabase::Rescan() {
     }
 
     ++generation_;
-    AX_LOG_INFO("asset", "asset scan: {} assets, {} errors in {}",
+    STRINGRA_LOG_INFO("asset", "asset scan: {} assets, {} errors in {}",
                 assets_.size(), errors_.size(), assetRoot);
     return {};
 }
@@ -439,7 +439,7 @@ Result<AssetMeta> AssetDatabase::ImportFile(std::string_view absolutePath) {
                              "cannot copy asset into project: " + std::string(e.what()),
                              targetAbs);
         }
-        AX_LOG_INFO("asset", "copied '{}' -> '{}'", sourceAbs, targetAbs);
+        STRINGRA_LOG_INFO("asset", "copied '{}' -> '{}'", sourceAbs, targetAbs);
     }
 
     auto rel = ToProjectRelativePath(projectRoot_, targetAbs);
@@ -480,7 +480,7 @@ Result<AssetMeta> AssetDatabase::ImportFile(std::string_view absolutePath) {
     byId_[meta.id] = assets_.size();
     byPath_[meta.sourcePath] = assets_.size();
     assets_.push_back(meta);
-    AX_LOG_INFO("asset", "imported '{}' as {} ({})", meta.sourcePath,
+    STRINGRA_LOG_INFO("asset", "imported '{}' as {} ({})", meta.sourcePath,
                 ToString(meta.type), ToHexId(meta.id));
     return meta;
 }
@@ -497,4 +497,4 @@ void AssetDatabase::MarkImported(AssetId id) {
     }
 }
 
-} // namespace ax
+} // namespace stringra

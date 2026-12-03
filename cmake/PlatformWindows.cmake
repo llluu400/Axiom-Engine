@@ -1,6 +1,6 @@
 # Windows 平台相关辅助（M1 无额外系统库依赖，SDL3 自带运行时依赖处理）。
 
-function(ax_link_sdl3 target)
+function(stringra_link_sdl3 target)
     if(TARGET SDL3::SDL3)
         target_link_libraries(${target} PRIVATE SDL3::SDL3)
     elseif(TARGET SDL3::SDL3-static)

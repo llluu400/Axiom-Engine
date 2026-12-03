@@ -1,8 +1,8 @@
 #pragma once
 
-#include "ax/platform/Input.h"
-#include "ax/platform/Platform.h"
-#include "ax/platform/Window.h"
+#include "stringra/platform/Input.h"
+#include "stringra/platform/Platform.h"
+#include "stringra/platform/Window.h"
 
 #include <SDL3/SDL.h>
 
@@ -11,7 +11,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace ax::sdl3 {
+namespace stringra::sdl3 {
 
 class SdlPlatform;
 
@@ -110,4 +110,4 @@ private:
     bool textInputEnabled_ = false;
 };
 
-} // namespace ax::sdl3
+} // namespace stringra::sdl3

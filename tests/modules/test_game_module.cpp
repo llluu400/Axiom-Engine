@@ -1,4 +1,4 @@
-#include "ax/logic/ModuleApi.h"
+#include "stringra/logic/ModuleApi.h"
 
 #include <cstdlib>
 
@@ -10,11 +10,11 @@ int gUpdateCount = 0;
 int gTransformApplied = 0;
 
 struct Instance {
-    const AxHostApi* host = nullptr;
+    const StringraHostApi* host = nullptr;
     uint64_t entity = 0;
 };
 
-void* CreateInstance(const AxHostApi* host, uint64_t entity, const char* propertiesJson) {
+void* CreateInstance(const StringraHostApi* host, uint64_t entity, const char* propertiesJson) {
     (void)propertiesJson;
     Instance* instance = static_cast<Instance*>(std::malloc(sizeof(Instance)));
     if (instance == nullptr) return nullptr;
@@ -22,7 +22,7 @@ void* CreateInstance(const AxHostApi* host, uint64_t entity, const char* propert
     instance->entity = entity;
     ++gCreateCount;
     if (host != nullptr && host->log != nullptr) {
-        host->log(host->user, AX_LOG_INFO, "test module instance created");
+        host->log(host->user, STRINGRA_LOG_INFO, "test module instance created");
     }
     return instance;
 }
@@ -39,7 +39,7 @@ void UpdateInstance(void* opaque, float deltaSeconds) {
     Instance* instance = static_cast<Instance*>(opaque);
     ++gUpdateCount;
     if (instance->host != nullptr && instance->host->getTransform != nullptr) {
-        AxTransform transform{};
+        StringraTransform transform{};
         if (instance->host->getTransform(instance->host->user, instance->entity, &transform) == 1) {
             transform.position.x += 1.0f;
             if (instance->host->setTransform != nullptr) {
@@ -50,13 +50,13 @@ void UpdateInstance(void* opaque, float deltaSeconds) {
     }
 }
 
-const AxModuleDesc kDesc = {
-#if defined(AX_TEST_BAD_ABI)
+const StringraModuleDesc kDesc = {
+#if defined(STRINGRA_TEST_BAD_ABI)
     999u,
 #else
-    AX_MODULE_ABI_VERSION,
+    STRINGRA_MODULE_ABI_VERSION,
 #endif
-    sizeof(AxModuleDesc),
+    sizeof(StringraModuleDesc),
     "test_game_module",
     &CreateInstance,
     &DestroyInstance,
@@ -65,9 +65,9 @@ const AxModuleDesc kDesc = {
 
 } // namespace
 
-extern "C" AX_MODULE_EXPORT const AxModuleDesc* AxGetModuleDesc() { return &kDesc; }
+extern "C" STRINGRA_MODULE_EXPORT const StringraModuleDesc* StringraGetModuleDesc() { return &kDesc; }
 
-extern "C" AX_MODULE_EXPORT int AxTestCreateCount() { return gCreateCount; }
-extern "C" AX_MODULE_EXPORT int AxTestDestroyCount() { return gDestroyCount; }
-extern "C" AX_MODULE_EXPORT int AxTestUpdateCount() { return gUpdateCount; }
-extern "C" AX_MODULE_EXPORT int AxTestTransformApplied() { return gTransformApplied; }
+extern "C" STRINGRA_MODULE_EXPORT int StringraTestCreateCount() { return gCreateCount; }
+extern "C" STRINGRA_MODULE_EXPORT int StringraTestDestroyCount() { return gDestroyCount; }
+extern "C" STRINGRA_MODULE_EXPORT int StringraTestUpdateCount() { return gUpdateCount; }
+extern "C" STRINGRA_MODULE_EXPORT int StringraTestTransformApplied() { return gTransformApplied; }

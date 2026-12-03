@@ -5,10 +5,10 @@ include(FetchContent)
 
 # ---------------------------------------------------------------------------
 # SDL3：编译型依赖，默认走 vcpkg（由 CMakePresets 注入 toolchain）。
-# AX_SDL3_FETCHCONTENT=ON 为离线/无 vcpkg 环境的兜底。
+# STRINGRA_SDL3_FETCHCONTENT=ON 为离线/无 vcpkg 环境的兜底。
 # ---------------------------------------------------------------------------
-if(AX_ENABLE_PLATFORM)
-    if(AX_SDL3_FETCHCONTENT)
+if(STRINGRA_ENABLE_PLATFORM)
+    if(STRINGRA_SDL3_FETCHCONTENT)
         set(SDL_SHARED OFF CACHE BOOL "" FORCE)
         set(SDL_STATIC ON CACHE BOOL "" FORCE)
         set(SDL_TEST_LIBRARY OFF CACHE BOOL "" FORCE)
@@ -58,7 +58,7 @@ FetchContent_MakeAvailable(spdlog)
 
 # ---------------------------------------------------------------------------
 # entt v3.15.0（MIT，header-only）。文档 03-dependencies.md D-02 建议 3.15+。
-# 仅 ax_scene 公共头暴露；渲染/平台/资源模块禁止 include entt 头。
+# 仅 stringra_scene 公共头暴露；渲染/平台/资源模块禁止 include entt 头。
 # ---------------------------------------------------------------------------
 FetchContent_Declare(entt
     GIT_REPOSITORY https://github.com/skypjack/entt.git
@@ -71,7 +71,7 @@ FetchContent_MakeAvailable(entt)
 
 # ---------------------------------------------------------------------------
 # nlohmann/json v3.12.0（MIT，header-only）
-# 场景/材质/项目序列化；头通过公共 include 暴露到 ax/scene/Serialization.h。
+# 场景/材质/项目序列化；头通过公共 include 暴露到 stringra/scene/Serialization.h。
 # ---------------------------------------------------------------------------
 FetchContent_Declare(nlohmann_json
     GIT_REPOSITORY https://github.com/nlohmann/json.git
@@ -92,16 +92,16 @@ FetchContent_Declare(stb
     GIT_SHALLOW    TRUE
 )
 FetchContent_MakeAvailable(stb)
-if(NOT TARGET ax_stb)
-    add_library(ax_stb INTERFACE)
-    target_include_directories(ax_stb SYSTEM INTERFACE ${stb_SOURCE_DIR})
+if(NOT TARGET stringra_stb)
+    add_library(stringra_stb INTERFACE)
+    target_include_directories(stringra_stb SYSTEM INTERFACE ${stb_SOURCE_DIR})
 endif()
 
 # ---------------------------------------------------------------------------
 # Assimp v5.4.3（BSD-3-Clause，编译型）
-# 仅 AX_ENABLE_ASSETS=ON 时构建；禁掉所有无关功能减体积。
+# 仅 STRINGRA_ENABLE_ASSETS=ON 时构建；禁掉所有无关功能减体积。
 # ---------------------------------------------------------------------------
-if(AX_ENABLE_ASSETS)
+if(STRINGRA_ENABLE_ASSETS)
     FetchContent_Declare(assimp
         GIT_REPOSITORY https://github.com/assimp/assimp.git
         GIT_TAG        v5.4.3
@@ -118,9 +118,9 @@ endif()
 
 # ---------------------------------------------------------------------------
 # Dear ImGui docking 分支（MIT）。锁 tag，避免 API 漂移。
-# 仅 AX_ENABLE_EDITOR 时构建；SDL3 与 DX11 后端都在此聚合为 ax_imgui 别名 imgui。
+# 仅 STRINGRA_ENABLE_EDITOR 时构建；SDL3 与 DX11 后端都在此聚合为 stringra_imgui 别名 imgui。
 # ---------------------------------------------------------------------------
-if(AX_ENABLE_EDITOR)
+if(STRINGRA_ENABLE_EDITOR)
     FetchContent_Declare(imgui
         GIT_REPOSITORY https://github.com/ocornut/imgui.git
         GIT_TAG        v1.92.9-docking
@@ -155,10 +155,10 @@ endif()
 
 # ---------------------------------------------------------------------------
 # Jolt Physics 5.2.0（MIT，编译型）。Windows 默认走 vcpkg；
-# AX_JOLT_FETCHCONTENT=ON（非 Windows 默认）用于无 vcpkg 的 Linux 校验。
+# STRINGRA_JOLT_FETCHCONTENT=ON（非 Windows 默认）用于无 vcpkg 的 Linux 校验。
 # ---------------------------------------------------------------------------
-if(AX_ENABLE_PHYSICS)
-    if(AX_JOLT_FETCHCONTENT)
+if(STRINGRA_ENABLE_PHYSICS)
+    if(STRINGRA_JOLT_FETCHCONTENT)
         set(ENABLE_ALL_WARNINGS OFF CACHE BOOL "" FORCE)
         set(JPH_BUILD_TESTS OFF CACHE BOOL "" FORCE)
         set(JPH_BUILD_SAMPLES OFF CACHE BOOL "" FORCE)
@@ -180,7 +180,7 @@ endif()
 # ---------------------------------------------------------------------------
 # miniaudio 0.11.26（MIT-0 / Public Domain，单头）。音频播放/空间化/解码。
 # ---------------------------------------------------------------------------
-if(AX_ENABLE_AUDIO)
+if(STRINGRA_ENABLE_AUDIO)
     FetchContent_Declare(
         miniaudio
         GIT_REPOSITORY https://github.com/mackron/miniaudio.git
@@ -188,9 +188,9 @@ if(AX_ENABLE_AUDIO)
         GIT_SHALLOW    TRUE
     )
     FetchContent_MakeAvailable(miniaudio)
-    if(NOT TARGET ax_miniaudio)
-        add_library(ax_miniaudio INTERFACE)
-        target_include_directories(ax_miniaudio SYSTEM INTERFACE ${miniaudio_SOURCE_DIR})
+    if(NOT TARGET stringra_miniaudio)
+        add_library(stringra_miniaudio INTERFACE)
+        target_include_directories(stringra_miniaudio SYSTEM INTERFACE ${miniaudio_SOURCE_DIR})
     endif()
 endif()
 
@@ -199,7 +199,7 @@ endif()
 # 以 FetchContent 静态编译，避免依赖 vcpkg 端口命名差异；
 # 后续可替换为 GameNetworkingSockets（仅需实现 INetTransport）。
 # ---------------------------------------------------------------------------
-if(AX_ENABLE_NET)
+if(STRINGRA_ENABLE_NET)
     FetchContent_Declare(
         enet
         GIT_REPOSITORY https://github.com/lsalzman/enet.git
@@ -212,7 +212,7 @@ endif()
 # ---------------------------------------------------------------------------
 # Catch2（测试，BSL-1.0）
 # ---------------------------------------------------------------------------
-if(AX_BUILD_TESTS)
+if(STRINGRA_BUILD_TESTS)
     FetchContent_Declare(
         Catch2
         GIT_REPOSITORY https://github.com/catchorg/Catch2.git

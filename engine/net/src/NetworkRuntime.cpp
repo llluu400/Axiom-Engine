@@ -1,10 +1,10 @@
-#include "ax/net/NetworkRuntime.h"
+#include "stringra/net/NetworkRuntime.h"
 
-#include "ax/core/Log.h"
-#include "ax/net/NetTransport.h"
-#include "ax/scene/World.h"
-#include "ax/scene/components/Hierarchy.h"
-#include "ax/scene/components/TransformComponent.h"
+#include "stringra/core/Log.h"
+#include "stringra/net/NetTransport.h"
+#include "stringra/scene/World.h"
+#include "stringra/scene/components/Hierarchy.h"
+#include "stringra/scene/components/TransformComponent.h"
 
 #include <algorithm>
 #include <chrono>
@@ -18,7 +18,7 @@
 #include <utility>
 #include <vector>
 
-namespace ax::net {
+namespace stringra::net {
 
 namespace {
 
@@ -65,7 +65,7 @@ struct NetworkRuntime::Impl {
 
     NetworkRole                      role = NetworkRole::Offline;
     NetworkConfig                    config;
-    ax::scene::World*                world = nullptr;
+    stringra::scene::World*                world = nullptr;
     std::unique_ptr<INetTransport>   transport;
     std::string                      lastError;
 
@@ -127,7 +127,7 @@ struct NetworkRuntime::Impl {
         snapshotsReceived = 0;
     }
 
-    bool StartServer(ax::scene::World& targetWorld, const NetworkConfig& cfg) {
+    bool StartServer(stringra::scene::World& targetWorld, const NetworkConfig& cfg) {
         Stop();
         world = &targetWorld;
         config = cfg;
@@ -154,11 +154,11 @@ struct NetworkRuntime::Impl {
         config.port = transport->LocalPort();
         lastSnapshotMs = NowMs();
         lastError.clear();
-        AX_LOG_INFO("net", "server started on port {}", config.port);
+        STRINGRA_LOG_INFO("net", "server started on port {}", config.port);
         return true;
     }
 
-    bool StartClient(ax::scene::World& targetWorld, const NetworkConfig& cfg) {
+    bool StartClient(stringra::scene::World& targetWorld, const NetworkConfig& cfg) {
         Stop();
         world = &targetWorld;
         config = cfg;
@@ -190,7 +190,7 @@ struct NetworkRuntime::Impl {
         reconnectCount = 0;
         fatalError = false;
         lastError.clear();
-        AX_LOG_INFO("net", "client connecting to {}:{}", cfg.address, cfg.port);
+        STRINGRA_LOG_INFO("net", "client connecting to {}:{}", cfg.address, cfg.port);
         return true;
     }
 
@@ -214,7 +214,7 @@ struct NetworkRuntime::Impl {
         writer.WriteU64(hello.clientNonce);
         writer.WriteString(hello.name);
         Send(peer, writer, true);
-        AX_LOG_DEBUG("net", "hello -> peer {} (protocol {})", peer, config.protocolVersion);
+        STRINGRA_LOG_DEBUG("net", "hello -> peer {} (protocol {})", peer, config.protocolVersion);
     }
 
     void SendReject(NetPeerId peer, NetRejectReason reason, const std::string& detail) {
@@ -226,7 +226,7 @@ struct NetworkRuntime::Impl {
         writer.WriteString(message);
         Send(peer, writer, true);
         pendingClose.push_back({peer, NowMs() + 250});
-        AX_LOG_WARN("net", "reject peer {}: {}", peer, message);
+        STRINGRA_LOG_WARN("net", "reject peer {}: {}", peer, message);
     }
 
     void SendWelcome(NetPeerId peer, const ClientSession& session) {
@@ -265,7 +265,7 @@ struct NetworkRuntime::Impl {
         session.lastReceiveMs = NowMs();
         session.name = name;
         SendWelcome(peer, session);
-        AX_LOG_INFO("net", "client {} ({}) accepted as session {}", peer, session.name,
+        STRINGRA_LOG_INFO("net", "client {} ({}) accepted as session {}", peer, session.name,
                     session.sessionId);
     }
 
@@ -291,16 +291,16 @@ struct NetworkRuntime::Impl {
             auto entity = world->FindByUUID(snapshot.uuid);
             if (!entity.IsValid()) {
                 entity = world->CreateEntity(spawnName.empty() ? "NetEntity" : spawnName);
-                if (auto* uuid = entity.Get<ax::scene::UuidComponent>()) {
+                if (auto* uuid = entity.Get<stringra::scene::UuidComponent>()) {
                     uuid->uuid = snapshot.uuid;
                 }
                 entity.uuid = snapshot.uuid;
-                entity.Add<ax::scene::TransformComponent>();
+                entity.Add<stringra::scene::TransformComponent>();
                 reindex = true;
-            } else if (!entity.Has<ax::scene::TransformComponent>()) {
-                entity.Add<ax::scene::TransformComponent>();
+            } else if (!entity.Has<stringra::scene::TransformComponent>()) {
+                entity.Add<stringra::scene::TransformComponent>();
             }
-            if (auto* transform = entity.Get<ax::scene::TransformComponent>()) {
+            if (auto* transform = entity.Get<stringra::scene::TransformComponent>()) {
                 transform->position =
                     glm::vec3(snapshot.position[0], snapshot.position[1], snapshot.position[2]);
                 transform->rotation =
@@ -358,7 +358,7 @@ struct NetworkRuntime::Impl {
             }
             clientState = ClientConnectionState::Connected;
             lastAckMs = NowMs();
-            AX_LOG_INFO("net", "handshake complete with server (peer {})", peer);
+            STRINGRA_LOG_INFO("net", "handshake complete with server (peer {})", peer);
             break;
         }
         case NetMessageId::Reject: {
@@ -371,7 +371,7 @@ struct NetworkRuntime::Impl {
                                         : message;
             clientState = ClientConnectionState::Failed;
             fatalError = true;
-            AX_LOG_WARN("net", "server rejected connection: {}", lastError);
+            STRINGRA_LOG_WARN("net", "server rejected connection: {}", lastError);
             transport->Disconnect(peer);
             break;
         }
@@ -412,7 +412,7 @@ struct NetworkRuntime::Impl {
             HandleCustom(reader, peer);
             break;
         default:
-            AX_LOG_DEBUG("net", "ignore unknown message id {}", static_cast<int>(id));
+            STRINGRA_LOG_DEBUG("net", "ignore unknown message id {}", static_cast<int>(id));
             break;
         }
     }
@@ -430,7 +430,7 @@ struct NetworkRuntime::Impl {
                     session.peer = event.peer;
                     session.lastReceiveMs = NowMs();
                     clients[event.peer] = std::move(session);
-                    AX_LOG_DEBUG("net", "peer {} connected", event.peer);
+                    STRINGRA_LOG_DEBUG("net", "peer {} connected", event.peer);
                 }
                 break;
             case NetEventType::Disconnected:
@@ -445,7 +445,7 @@ struct NetworkRuntime::Impl {
                     }
                 } else if (role == NetworkRole::Server) {
                     clients.erase(event.peer);
-                    AX_LOG_DEBUG("net", "peer {} disconnected", event.peer);
+                    STRINGRA_LOG_DEBUG("net", "peer {} disconnected", event.peer);
                 }
                 break;
             case NetEventType::Received:
@@ -465,16 +465,16 @@ struct NetworkRuntime::Impl {
         if (world == nullptr) return entries;
 
         const auto view =
-            world->Registry().view<ax::scene::UuidComponent, ax::scene::TransformComponent>();
+            world->Registry().view<stringra::scene::UuidComponent, stringra::scene::TransformComponent>();
         for (auto handle : view) {
-            const auto* uuid = world->Registry().try_get<ax::scene::UuidComponent>(handle);
+            const auto* uuid = world->Registry().try_get<stringra::scene::UuidComponent>(handle);
             const auto* transform =
-                world->Registry().try_get<ax::scene::TransformComponent>(handle);
+                world->Registry().try_get<stringra::scene::TransformComponent>(handle);
             if (uuid == nullptr || transform == nullptr) continue;
 
             ReplicationEntry entry;
             entry.uuid = uuid->uuid;
-            if (const auto* name = world->Registry().try_get<ax::scene::NameComponent>(handle)) {
+            if (const auto* name = world->Registry().try_get<stringra::scene::NameComponent>(handle)) {
                 entry.name = name->name;
             }
             entry.position[0] = transform->position.x;
@@ -544,7 +544,7 @@ struct NetworkRuntime::Impl {
             const bool timedOut = now >= it->second.lastReceiveMs &&
                                   now - it->second.lastReceiveMs > config.timeoutMs;
             if (timedOut) {
-                AX_LOG_WARN("net", "client {} timeout", it->first);
+                STRINGRA_LOG_WARN("net", "client {} timeout", it->first);
                 transport->Disconnect(it->first);
                 it = clients.erase(it);
                 continue;
@@ -572,7 +572,7 @@ struct NetworkRuntime::Impl {
         lastHeartbeatMs = now;
         lastAckMs = now;
         ++reconnectCount;
-        AX_LOG_INFO("net", "reconnect attempt to {}:{} (peer {})", config.address,
+        STRINGRA_LOG_INFO("net", "reconnect attempt to {}:{} (peer {})", config.address,
                     config.port, serverPeer);
     }
 
@@ -587,7 +587,7 @@ struct NetworkRuntime::Impl {
                 Send(serverPeer, writer, true);
             }
             if (now >= lastAckMs && now - lastAckMs > config.timeoutMs) {
-                AX_LOG_WARN("net", "server timeout after {} ms", now - lastAckMs);
+                STRINGRA_LOG_WARN("net", "server timeout after {} ms", now - lastAckMs);
                 lastError = "server timeout";
                 transport->Disconnect(serverPeer);
                 serverPeer = kInvalidPeerId;
@@ -721,11 +721,11 @@ struct NetworkRuntime::Impl {
 NetworkRuntime::NetworkRuntime() : impl_(std::make_unique<Impl>()) {}
 NetworkRuntime::~NetworkRuntime() = default;
 
-bool NetworkRuntime::StartServer(ax::scene::World& world, const NetworkConfig& config) {
+bool NetworkRuntime::StartServer(stringra::scene::World& world, const NetworkConfig& config) {
     return impl_->StartServer(world, config);
 }
 
-bool NetworkRuntime::StartClient(ax::scene::World& world, const NetworkConfig& config) {
+bool NetworkRuntime::StartClient(stringra::scene::World& world, const NetworkConfig& config) {
     return impl_->StartClient(world, config);
 }
 
@@ -786,4 +786,4 @@ std::uint32_t NetworkRuntime::ReceiveCustom(std::uint64_t entity,
     return impl_->ReceiveCustom(entity, outMessageId, buffer, capacity);
 }
 
-} // namespace ax::net
+} // namespace stringra::net

@@ -1,10 +1,10 @@
-#include "ax/assets/AssetMeta.h"
+#include "stringra/assets/AssetMeta.h"
 
 #include <algorithm>
 #include <array>
 #include <cctype>
 
-namespace ax {
+namespace stringra {
 
 namespace {
 
@@ -61,13 +61,13 @@ AssetType ClassifyAssetExtension(std::string_view extensionLower) {
     if (extensionLower == ".gltf" || extensionLower == ".glb" || extensionLower == ".obj") {
         return AssetType::Mesh;
     }
-    if (extensionLower == ".axmat") {
+    if (extensionLower == ".sgrmat") {
         return AssetType::Material;
     }
     if (extensionLower == ".wav" || extensionLower == ".mp3" || extensionLower == ".flac") {
         return AssetType::AudioClip;
     }
-    if (extensionLower == ".axscene" || extensionLower == ".axscene.json") {
+    if (extensionLower == ".sgrscene" || extensionLower == ".sgrscene.json") {
         return AssetType::Scene;
     }
     return AssetType::Unknown;
@@ -81,7 +81,7 @@ std::string_view DefaultImporterForType(AssetType type) {
     switch (type) {
     case AssetType::Texture:  return "texture.stb";
     case AssetType::Mesh:     return "mesh.assimp";
-    case AssetType::Material: return "material.axmat";
+    case AssetType::Material: return "material.sgrmat";
     case AssetType::AudioClip: return "audio.wav";
     default:                   return "";
     }
@@ -97,4 +97,4 @@ std::string_view DefaultSettingsForType(AssetType type) {
     }
 }
 
-} // namespace ax
+} // namespace stringra

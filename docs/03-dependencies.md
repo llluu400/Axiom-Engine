@@ -35,13 +35,13 @@
 | ABI 稳定性 | SDL3 自 3.2.0 承诺 ABI 稳定 | 3.x ABI 稳定 | 均满足 |
 | 维护状态 | 活跃（2025 起 3.x 持续发布） | 活跃（3.4 稳定） | 均满足 |
 | 未来平台 | 桌面/移动/主机覆盖广 | 桌面为主 | SDL3 更适合"后续扩展 Linux/macOS" |
-| 与本项目耦合面 | 仅 `ax/platform/sdl3` | 仅 `ax/platform/glfw` | 切换成本约 300–500 行 + ImGui 后端切换 |
+| 与本项目耦合面 | 仅 `stringra/platform/sdl3` | 仅 `stringra/platform/glfw` | 切换成本约 300–500 行 + ImGui 后端切换 |
 
 **推荐：SDL3 ≥ 3.2**（D-01 建议确认）。
 
 理由排序：① IME 候选框定位与中文输入是编辑器刚需，本项目主要使用者为中文环境；② 拖放/剪贴板/手柄一次覆盖，减少后续返工；③ 跨平台预留最完整；④ 许可证与 ABI 稳定。
 
-代价与缓解：SDL3 比 GLFW 大、API 面更宽，但所有使用被限制在 `ax/platform/sdl3/` 内；ImGui 使用官方 SDL3 后端，遇版本问题可回退 GLFW 而不影响上层。**不选 GLFW 的核心理由**：中文输入体验与手柄支持缺失，后续必然要换。
+代价与缓解：SDL3 比 GLFW 大、API 面更宽，但所有使用被限制在 `stringra/platform/sdl3/` 内；ImGui 使用官方 SDL3 后端，遇版本问题可回退 GLFW 而不影响上层。**不选 GLFW 的核心理由**：中文输入体验与手柄支持缺失，后续必然要换。
 
 ## 3. ✅ 决策 D-02（已确认）：场景体系 —— entt vs 自研场景树
 
@@ -151,6 +151,6 @@
 2. **D-02 场景体系**：entt 3.15 + 引擎自有场景层（已确认）。
 3. **D-03 物理**：Jolt Physics 5.x（3D）（已确认）。
 
-已确认的默认项：vcpkg 三元组 `x64-windows-static-md`；测试框架 Catch2 v3；场景 JSON；引擎工作名 Axiom / 命名空间 `ax`；`ax_editor_core` 不依赖 ImGui。
+已确认的默认项：vcpkg 三元组 `x64-windows-static-md`；测试框架 Catch2 v3；场景 JSON；引擎工作名 弦界引擎 Stringra / 命名空间 `stringra`；`stringra_editor_core` 不依赖 ImGui。
 
 后续若需变更任意一项，必须走第 6 节"新增依赖准入流程"并同步更新 `01-requirements.md`、`04-acceptance.md`。

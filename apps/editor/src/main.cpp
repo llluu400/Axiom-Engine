@@ -1,9 +1,9 @@
 #include "EditorApp.h"
 
-#include "ax/core/Log.h"
-#include "ax/core/Path.h"
-#include "ax/editor_core/Project.h"
-#include "ax/platform/Platform.h"
+#include "stringra/core/Log.h"
+#include "stringra/core/Path.h"
+#include "stringra/editor_core/Project.h"
+#include "stringra/platform/Platform.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -12,22 +12,22 @@
 
 namespace {
 
-ax::LogLevel ParseLogLevel(std::string_view text, bool& ok) {
+stringra::LogLevel ParseLogLevel(std::string_view text, bool& ok) {
     ok = true;
-    if (text == "trace") return ax::LogLevel::Trace;
-    if (text == "debug") return ax::LogLevel::Debug;
-    if (text == "info")  return ax::LogLevel::Info;
-    if (text == "warn")  return ax::LogLevel::Warn;
-    if (text == "error") return ax::LogLevel::Error;
+    if (text == "trace") return stringra::LogLevel::Trace;
+    if (text == "debug") return stringra::LogLevel::Debug;
+    if (text == "info")  return stringra::LogLevel::Info;
+    if (text == "warn")  return stringra::LogLevel::Warn;
+    if (text == "error") return stringra::LogLevel::Error;
     ok = false;
-    return ax::LogLevel::Info;
+    return stringra::LogLevel::Info;
 }
 
 void PrintUsage() {
     std::printf(
-        "Axiom Editor (M4)\n"
-        "Usage: axiom_editor [--project path/to/x.axproject.json]\n"
-        "                    [--scene scenes/main.axscene.json]\n"
+        "Stringra Editor (M4)\n"
+        "Usage: stringra_editor [--project path/to/x.sgrproject.json]\n"
+        "                    [--scene scenes/main.sgrscene.json]\n"
         "                    [--frames N] [--log-level trace|debug|info|warn|error]\n"
         "                    [--warp] [--no-debug-layer] [--portable]\n");
 }
@@ -35,7 +35,7 @@ void PrintUsage() {
 } // namespace
 
 int main(int argc, char** argv) {
-    ax::editor::EditorOptions options;
+    stringra::editor::EditorOptions options;
 
     for (int i = 1; i < argc; ++i) {
         const std::string_view arg = argv[i];
@@ -72,33 +72,33 @@ int main(int argc, char** argv) {
         }
     }
 
-    if (const char* warp = std::getenv("AX_D3D11_WARP");
+    if (const char* warp = std::getenv("STRINGRA_D3D11_WARP");
         warp != nullptr && (*warp == '1' || *warp == 't')) {
         options.preferWarp = true;
     }
 
-    const std::string exeDir = ax::GetExecutableDirectory();
+    const std::string exeDir = stringra::GetExecutableDirectory();
     if (options.portable) {
-        ax::editor::paths::SetConfigDirectory(
-            ax::JoinPath(exeDir.empty() ? "." : exeDir, "AxiomData"));
+        stringra::editor::paths::SetConfigDirectory(
+            stringra::JoinPath(exeDir.empty() ? "." : exeDir, "StringraData"));
     }
-    ax::LogConfig logConfig;
+    stringra::LogConfig logConfig;
     logConfig.level      = options.logLevel;
-    logConfig.directory  = ax::editor::paths::LogsDirectory();
+    logConfig.directory  = stringra::editor::paths::LogsDirectory();
     logConfig.baseName   = "editor";
     logConfig.toFile     = true;
     logConfig.toStdout   = true;
-    ax::Log::Initialize(logConfig);
+    stringra::Log::Initialize(logConfig);
 
-    AX_LOG_INFO("editor", "Axiom editor starting (M4)");
+    STRINGRA_LOG_INFO("editor", "Stringra editor starting (M4)");
 
     int exitCode = 0;
     {
-        ax::editor::EditorApp app(std::move(options));
+        stringra::editor::EditorApp app(std::move(options));
         exitCode = app.Run();
     }
 
-    ax::Log::Flush();
-    ax::Log::Shutdown();
+    stringra::Log::Flush();
+    stringra::Log::Shutdown();
     return exitCode;
 }

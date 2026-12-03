@@ -1,9 +1,9 @@
-#include "ax/render/SceneRenderer.h"
+#include "stringra/render/SceneRenderer.h"
 
 #include <algorithm>
 #include <cstring>
 
-namespace ax::render {
+namespace stringra::render {
 
 CBPerObject BuildPerObjectConstants(const DrawCall& drawCall) {
     CBPerObject cb{};
@@ -160,4 +160,4 @@ void SceneRenderer::Render(IRenderDevice& device, PipelineHandle pipeline) {
     device.DestroyBuffer(lightCbResult.value());
 }
 
-} // namespace ax::render
+} // namespace stringra::render

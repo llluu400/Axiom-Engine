@@ -1,4 +1,4 @@
-#include "ax/core/Uuid.h"
+#include "stringra/core/Uuid.h"
 
 #include <charconv>
 #include <chrono>
@@ -28,7 +28,7 @@ bool IsHexDigit(char c) {
 
 } // namespace
 
-namespace ax {
+namespace stringra {
 
 EntityId GenerateEntityId() {
     EntityId id = 0;
@@ -77,4 +77,4 @@ Result<std::uint64_t> ParseHexId(std::string_view text) {
     return value;
 }
 
-} // namespace ax
+} // namespace stringra

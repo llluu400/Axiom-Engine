@@ -1,8 +1,8 @@
-#include "ax/editor_core/CommandStack.h"
+#include "stringra/editor_core/CommandStack.h"
 
-#include "ax/editor_core/EditorContext.h"
+#include "stringra/editor_core/EditorContext.h"
 
-namespace ax::editor {
+namespace stringra::editor {
 
 namespace {
 
@@ -152,4 +152,4 @@ void CommandStack::TrimToLimit() {
     }
 }
 
-} // namespace ax::editor
+} // namespace stringra::editor

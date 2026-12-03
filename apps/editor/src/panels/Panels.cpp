@@ -1,23 +1,23 @@
 #include "panels/Panels.h"
 
-#include "ax/assets/AssetDatabase.h"
-#include "ax/assets/AssetMeta.h"
-#include "ax/core/Path.h"
-#include "ax/core/Uuid.h"
-#include "ax/editor_core/Picking.h"
-#include "ax/render/IRenderDevice.h"
-#include "ax/scene/Serialization.h"
-#include "ax/scene/components/AudioSourceComponent.h"
-#include "ax/scene/components/Hierarchy.h"
-#include "ax/scene/components/LightComponents.h"
-#include "ax/scene/components/LogicModuleComponent.h"
-#include "ax/scene/components/MeshRendererComponent.h"
-#include "ax/scene/components/PhysicsComponents.h"
-#include "ax/scene/components/TransformComponent.h"
-#include "ax/scene/components/CameraComponent.h"
+#include "stringra/assets/AssetDatabase.h"
+#include "stringra/assets/AssetMeta.h"
+#include "stringra/core/Path.h"
+#include "stringra/core/Uuid.h"
+#include "stringra/editor_core/Picking.h"
+#include "stringra/render/IRenderDevice.h"
+#include "stringra/scene/Serialization.h"
+#include "stringra/scene/components/AudioSourceComponent.h"
+#include "stringra/scene/components/Hierarchy.h"
+#include "stringra/scene/components/LightComponents.h"
+#include "stringra/scene/components/LogicModuleComponent.h"
+#include "stringra/scene/components/MeshRendererComponent.h"
+#include "stringra/scene/components/PhysicsComponents.h"
+#include "stringra/scene/components/TransformComponent.h"
+#include "stringra/scene/components/CameraComponent.h"
 
-#if defined(AX_NET_AVAILABLE)
-#include "ax/net/NetworkRuntime.h"
+#if defined(STRINGRA_NET_AVAILABLE)
+#include "stringra/net/NetworkRuntime.h"
 #endif
 
 #include <imgui.h>
@@ -30,25 +30,25 @@
 #include <filesystem>
 #include <iterator>
 
-namespace ax::editor {
+namespace stringra::editor {
 
 namespace {
 
 constexpr const char* kLevelNames[] = {"Trace", "Debug", "Info", "Warn", "Error", "Critical"};
 
-ImVec4 LevelColor(ax::LogLevel level) {
+ImVec4 LevelColor(stringra::LogLevel level) {
     switch (level) {
-        case ax::LogLevel::Trace:    return ImVec4(0.60f, 0.60f, 0.60f, 1.0f);
-        case ax::LogLevel::Debug:    return ImVec4(0.55f, 0.75f, 1.00f, 1.0f);
-        case ax::LogLevel::Info:     return ImVec4(0.85f, 0.85f, 0.85f, 1.0f);
-        case ax::LogLevel::Warn:     return ImVec4(1.00f, 0.80f, 0.30f, 1.0f);
-        case ax::LogLevel::Error:    return ImVec4(1.00f, 0.40f, 0.35f, 1.0f);
-        case ax::LogLevel::Critical: return ImVec4(1.00f, 0.25f, 0.25f, 1.0f);
+        case stringra::LogLevel::Trace:    return ImVec4(0.60f, 0.60f, 0.60f, 1.0f);
+        case stringra::LogLevel::Debug:    return ImVec4(0.55f, 0.75f, 1.00f, 1.0f);
+        case stringra::LogLevel::Info:     return ImVec4(0.85f, 0.85f, 0.85f, 1.0f);
+        case stringra::LogLevel::Warn:     return ImVec4(1.00f, 0.80f, 0.30f, 1.0f);
+        case stringra::LogLevel::Error:    return ImVec4(1.00f, 0.40f, 0.35f, 1.0f);
+        case stringra::LogLevel::Critical: return ImVec4(1.00f, 0.25f, 0.25f, 1.0f);
         default:                     return ImVec4(1.0f, 1.0f, 1.0f, 1.0f);
     }
 }
 
-const char* LevelLabel(ax::LogLevel level) {
+const char* LevelLabel(stringra::LogLevel level) {
     const int index = static_cast<int>(level);
     if (index < 0 || index >= static_cast<int>(std::size(kLevelNames))) return "?";
     return kLevelNames[index];
@@ -62,7 +62,7 @@ bool ReadVec3(const char* label, glm::vec3& value, const char* format = "%.3f") 
     float v[3] = {value.x, value.y, value.z};
     if (!ImGui::InputFloat3(label, v, format)) return false;
     if (!std::isfinite(v[0]) || !std::isfinite(v[1]) || !std::isfinite(v[2])) {
-        AX_LOG_WARN("editor", "rejected non-finite input for '{}'", label);
+        STRINGRA_LOG_WARN("editor", "rejected non-finite input for '{}'", label);
         return false;
     }
     value = glm::vec3(v[0], v[1], v[2]);
@@ -81,7 +81,7 @@ bool ReadPositiveScale(glm::vec3& scale) {
     glm::vec3 candidate = scale;
     if (!ReadVec3("Scale", candidate)) return false;
     if (candidate.x <= 0.0f || candidate.y <= 0.0f || candidate.z <= 0.0f) {
-        AX_LOG_WARN("editor", "rejected non-positive scale ({}, {}, {})",
+        STRINGRA_LOG_WARN("editor", "rejected non-positive scale ({}, {}, {})",
                     candidate.x, candidate.y, candidate.z);
         return false;
     }
@@ -94,7 +94,7 @@ bool ReadPositiveDirection(glm::vec3& direction) {
     if (!ReadVec3("Direction", candidate)) return false;
     const float length = glm::length(candidate);
     if (length < 1e-6f) {
-        AX_LOG_WARN("editor", "rejected zero-length light direction");
+        STRINGRA_LOG_WARN("editor", "rejected zero-length light direction");
         return false;
     }
     direction = candidate / length;
@@ -105,7 +105,7 @@ bool ReadFloatMin(const char* label, float& value, float minValue, const char* f
     float v = value;
     if (!ImGui::InputFloat(label, &v, 0.0f, 0.0f, format)) return false;
     if (!std::isfinite(v)) {
-        AX_LOG_WARN("editor", "rejected non-finite input for '{}'", label);
+        STRINGRA_LOG_WARN("editor", "rejected non-finite input for '{}'", label);
         return false;
     }
     value = std::max(v, minValue);
@@ -116,7 +116,7 @@ bool ReadColor(const char* label, glm::vec3& color) {
     float v[3] = {color.x, color.y, color.z};
     if (!ImGui::ColorEdit3(label, v)) return false;
     if (!std::isfinite(v[0]) || !std::isfinite(v[1]) || !std::isfinite(v[2])) {
-        AX_LOG_WARN("editor", "rejected non-finite input for '{}'", label);
+        STRINGRA_LOG_WARN("editor", "rejected non-finite input for '{}'", label);
         return false;
     }
     color = glm::vec3(v[0], v[1], v[2]);
@@ -127,28 +127,28 @@ bool ReadColor(const char* label, glm::vec3& color) {
 // 资源拖放（M5-4）：Asset Browser 与 Inspector 共用的 payload。
 // ===========================================================================
 
-constexpr const char* kAssetPayload = "AX_ASSET";
+constexpr const char* kAssetPayload = "STRINGRA_ASSET";
 
 struct AssetDragPayload {
-    ax::AssetId   id   = 0;
-    std::uint8_t  type = 0;  // static_cast<std::uint8_t>(ax::AssetType)
+    stringra::AssetId   id   = 0;
+    std::uint8_t  type = 0;  // static_cast<std::uint8_t>(stringra::AssetType)
 };
 
-const ax::AssetMeta* FindAsset(const EditorContext& ctx, ax::AssetId id) {
+const stringra::AssetMeta* FindAsset(const EditorContext& ctx, stringra::AssetId id) {
     return ctx.assets != nullptr ? ctx.assets->Find(id) : nullptr;
 }
 
-bool IsAssetMissing(const EditorContext& ctx, ax::AssetId id) {
-    const ax::AssetMeta* meta = FindAsset(ctx, id);
+bool IsAssetMissing(const EditorContext& ctx, stringra::AssetId id) {
+    const stringra::AssetMeta* meta = FindAsset(ctx, id);
     return meta != nullptr && meta->missing;
 }
 
-std::string AssetDisplayName(const EditorContext& ctx, ax::AssetId id,
+std::string AssetDisplayName(const EditorContext& ctx, stringra::AssetId id,
                              std::string_view fallback) {
-    if (id == ax::kInvalidAssetId) return std::string(fallback);
+    if (id == stringra::kInvalidAssetId) return std::string(fallback);
     if (const auto* builtin = FindBuiltinMeshById(id)) return std::string(builtin->name);
     if (id == DefaultMaterialId()) return "Default";
-    if (const ax::AssetMeta* meta = FindAsset(ctx, id)) {
+    if (const stringra::AssetMeta* meta = FindAsset(ctx, id)) {
         std::string name = GetFileName(meta->sourcePath);
         if (meta->missing) name += " [missing]";
         return name;
@@ -156,7 +156,7 @@ std::string AssetDisplayName(const EditorContext& ctx, ax::AssetId id,
     return std::string(fallback);
 }
 
-void DrawAssetDragSource(const EditorContext& ctx, ax::AssetId id, ax::AssetType type,
+void DrawAssetDragSource(const EditorContext& ctx, stringra::AssetId id, stringra::AssetType type,
                          std::string_view label) {
     if (!ImGui::BeginDragDropSource(ImGuiDragDropFlags_SourceAllowNullID)) return;
     AssetDragPayload payload;
@@ -164,22 +164,22 @@ void DrawAssetDragSource(const EditorContext& ctx, ax::AssetId id, ax::AssetType
     payload.type = static_cast<std::uint8_t>(type);
     ImGui::SetDragDropPayload(kAssetPayload, &payload, sizeof(payload));
     ImGui::Text("%s", std::string(label).c_str());
-    if (const ax::AssetMeta* meta = FindAsset(ctx, id)) {
+    if (const stringra::AssetMeta* meta = FindAsset(ctx, id)) {
         ImGui::TextDisabled("%s", meta->sourcePath.c_str());
     }
     ImGui::EndDragDropSource();
 }
 
 // Inspector 资源槽：显示当前资源，接受同类型 Asset Browser 拖放。
-bool AssetSlot(EditorContext& ctx, const char* label, ax::AssetId& id,
-               ax::AssetType expected, std::string_view sourceEntity) {
+bool AssetSlot(EditorContext& ctx, const char* label, stringra::AssetId& id,
+               stringra::AssetType expected, std::string_view sourceEntity) {
     ImGui::PushID(label);
     ImGui::TextUnformatted(label);
 
     const std::string name = AssetDisplayName(ctx, id, "<drop asset here>");
     ImGui::Button(name.c_str(), ImVec2(-1.0f, 0.0f));
     if (ImGui::IsItemHovered()) {
-        if (const ax::AssetMeta* meta = FindAsset(ctx, id)) {
+        if (const stringra::AssetMeta* meta = FindAsset(ctx, id)) {
             ImGui::SetTooltip("%s\n%s", meta->sourcePath.c_str(),
                               meta->missing ? "source file missing" : "drag to replace");
         } else {
@@ -197,11 +197,11 @@ bool AssetSlot(EditorContext& ctx, const char* label, ax::AssetId& id,
                     id = dropped.id;
                     changed = true;
                     ctx.sceneDirty = true;
-                    AX_LOG_INFO("editor", "{} slot <- {} ({})", label,
+                    STRINGRA_LOG_INFO("editor", "{} slot <- {} ({})", label,
                                 AssetDisplayName(ctx, dropped.id, "?"),
                                 ToHexId(dropped.id));
                 } else {
-                    AX_LOG_WARN("editor", "{} slot rejected asset {} (type {})", label,
+                    STRINGRA_LOG_WARN("editor", "{} slot rejected asset {} (type {})", label,
                                 ToHexId(dropped.id), static_cast<int>(dropped.type));
                 }
             }
@@ -223,7 +223,7 @@ std::string ToLowerCopy(std::string_view text) {
     return out;
 }
 
-bool MeshCombo(EditorContext& ctx, ax::AssetId& meshUuid) {
+bool MeshCombo(EditorContext& ctx, stringra::AssetId& meshUuid) {
     const std::string preview = AssetDisplayName(ctx, meshUuid, "Unknown");
     bool changed = false;
     if (ImGui::BeginCombo("Mesh", preview.c_str())) {
@@ -236,8 +236,8 @@ bool MeshCombo(EditorContext& ctx, ax::AssetId& meshUuid) {
             if (selected) ImGui::SetItemDefaultFocus();
         }
         if (ctx.assets != nullptr) {
-            for (const ax::AssetMeta& meta : ctx.assets->All()) {
-                if (meta.type != ax::AssetType::Mesh) continue;
+            for (const stringra::AssetMeta& meta : ctx.assets->All()) {
+                if (meta.type != stringra::AssetType::Mesh) continue;
                 const bool selected = meta.id == meshUuid;
                 const std::string label = GetFileName(meta.sourcePath) +
                                           "##mesh:" + ToHexId(meta.id);
@@ -253,7 +253,7 @@ bool MeshCombo(EditorContext& ctx, ax::AssetId& meshUuid) {
     return changed;
 }
 
-bool MaterialCombo(EditorContext& ctx, ax::AssetId& materialUuid) {
+bool MaterialCombo(EditorContext& ctx, stringra::AssetId& materialUuid) {
     const std::string preview = AssetDisplayName(ctx, materialUuid, "Unknown");
     bool changed = false;
     if (ImGui::BeginCombo("Material", preview.c_str())) {
@@ -272,8 +272,8 @@ bool MaterialCombo(EditorContext& ctx, ax::AssetId& materialUuid) {
             if (selected) ImGui::SetItemDefaultFocus();
         }
         if (ctx.assets != nullptr) {
-            for (const ax::AssetMeta& meta : ctx.assets->All()) {
-                if (meta.type != ax::AssetType::Material) continue;
+            for (const stringra::AssetMeta& meta : ctx.assets->All()) {
+                if (meta.type != stringra::AssetType::Material) continue;
                 const bool selected = meta.id == materialUuid;
                 const std::string label = GetFileName(meta.sourcePath) +
                                           "##mat:" + ToHexId(meta.id);
@@ -295,7 +295,7 @@ bool MaterialCombo(EditorContext& ctx, ax::AssetId& materialUuid) {
 // MenuBar
 // ===========================================================================
 
-void MenuBarPanel::OnDraw(ax::editor::EditorContext& ctx) {
+void MenuBarPanel::OnDraw(stringra::editor::EditorContext& ctx) {
     if (!ImGui::BeginMainMenuBar()) return;
 
     if (ImGui::BeginMenu("File")) {
@@ -392,12 +392,12 @@ void MenuBarPanel::OnDraw(ax::editor::EditorContext& ctx) {
     }
 
     if (ImGui::BeginMenu("Help")) {
-        if (ImGui::MenuItem("About Axiom")) ImGui::OpenPopup("About Axiom");
+        if (ImGui::MenuItem("About Stringra")) ImGui::OpenPopup("About Stringra");
         ImGui::EndMenu();
     }
 
-    if (ImGui::BeginPopupModal("About Axiom", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
-        ImGui::Text("Axiom Engine M7 - editor");
+    if (ImGui::BeginPopupModal("About Stringra", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+        ImGui::Text("Stringra M7 - editor");
         ImGui::TextDisabled("ImGui docking + D3D11 viewport + Physics / Audio / Logic modules");
         ImGui::Separator();
         if (ImGui::Button("Close")) ImGui::CloseCurrentPopup();
@@ -419,17 +419,17 @@ void MenuBarPanel::OnDraw(ax::editor::EditorContext& ctx) {
 // Hierarchy
 // ===========================================================================
 
-void HierarchyPanel::CreateEntity(ax::editor::EditorContext& ctx,
+void HierarchyPanel::CreateEntity(stringra::editor::EditorContext& ctx,
                                   std::string_view name,
-                                  ax::EntityId meshId,
+                                  stringra::EntityId meshId,
                                   bool camera,
                                   bool dirLight,
                                   bool pointLight,
-                                  ax::EntityId parent,
+                                  stringra::EntityId parent,
                                   bool audioSource) {
     if (ctx.editorWorld == nullptr) return;
 
-    ax::editor::CreateEntityDesc desc;
+    stringra::editor::CreateEntityDesc desc;
     desc.name        = std::string(name);
     desc.meshId      = meshId;
     desc.camera      = camera;
@@ -440,23 +440,23 @@ void HierarchyPanel::CreateEntity(ax::editor::EditorContext& ctx,
 
     if (ctx.commands != nullptr) {
         ctx.commands->Execute(ctx,
-            std::make_unique<ax::editor::CreateEntityCommand>(desc));
+            std::make_unique<stringra::editor::CreateEntityCommand>(desc));
     } else {
         auto entity = ctx.editorWorld->CreateEntity(desc.name);
-        entity.Add<ax::scene::TransformComponent>();
+        entity.Add<stringra::scene::TransformComponent>();
 
-        if (meshId != ax::kInvalidEntityId) {
-            auto& mr = entity.Add<ax::scene::MeshRendererComponent>();
+        if (meshId != stringra::kInvalidEntityId) {
+            auto& mr = entity.Add<stringra::scene::MeshRendererComponent>();
             mr.meshUuid     = meshId;
             // 复用网格 UUID 作为内置材质键，缓存里按内置 ID 取调色板
             mr.materialUuid = meshId;
         }
-        if (camera)     entity.Add<ax::scene::CameraComponent>();
-        if (dirLight)   entity.Add<ax::scene::DirectionalLightComponent>();
-        if (pointLight) entity.Add<ax::scene::PointLightComponent>();
-        if (audioSource) entity.Add<ax::scene::AudioSourceComponent>();
+        if (camera)     entity.Add<stringra::scene::CameraComponent>();
+        if (dirLight)   entity.Add<stringra::scene::DirectionalLightComponent>();
+        if (pointLight) entity.Add<stringra::scene::PointLightComponent>();
+        if (audioSource) entity.Add<stringra::scene::AudioSourceComponent>();
 
-        if (parent != ax::kInvalidEntityId) {
+        if (parent != stringra::kInvalidEntityId) {
             const auto parentEntity = ctx.editorWorld->FindByUUID(parent);
             if (parentEntity.IsValid()) ctx.editorWorld->SetParent(entity, parentEntity);
         }
@@ -466,12 +466,12 @@ void HierarchyPanel::CreateEntity(ax::editor::EditorContext& ctx,
     ctx.sceneVersion++;
 }
 
-void HierarchyPanel::DrawCreateMenu(ax::editor::EditorContext& ctx, ax::scene::Entity parent) {
+void HierarchyPanel::DrawCreateMenu(stringra::editor::EditorContext& ctx, stringra::scene::Entity parent) {
     if (ctx.playActive) {
         ImGui::TextDisabled("Disabled during Play");
         return;
     }
-    const auto make = [&](const char* label, std::string_view name, ax::EntityId mesh,
+    const auto make = [&](const char* label, std::string_view name, stringra::EntityId mesh,
                           bool cam, bool dir, bool point) {
         if (!ImGui::MenuItem(label)) return;
         CreateEntity(ctx, name, mesh, cam, dir, point, parent.uuid);
@@ -481,24 +481,24 @@ void HierarchyPanel::DrawCreateMenu(ax::editor::EditorContext& ctx, ax::scene::E
     const BuiltinMeshInfo* sphere = FindBuiltinMesh("Sphere");
     const BuiltinMeshInfo* plane  = FindBuiltinMesh("Plane");
 
-    if (ImGui::MenuItem("Empty")) CreateEntity(ctx, "Empty", ax::kInvalidEntityId, false, false, false, parent.uuid);
+    if (ImGui::MenuItem("Empty")) CreateEntity(ctx, "Empty", stringra::kInvalidEntityId, false, false, false, parent.uuid);
     ImGui::Separator();
-    make("Cube", "Cube", cube ? cube->id : ax::kInvalidEntityId, false, false, false);
-    make("Sphere", "Sphere", sphere ? sphere->id : ax::kInvalidEntityId, false, false, false);
-    make("Plane", "Plane", plane ? plane->id : ax::kInvalidEntityId, false, false, false);
+    make("Cube", "Cube", cube ? cube->id : stringra::kInvalidEntityId, false, false, false);
+    make("Sphere", "Sphere", sphere ? sphere->id : stringra::kInvalidEntityId, false, false, false);
+    make("Plane", "Plane", plane ? plane->id : stringra::kInvalidEntityId, false, false, false);
     ImGui::Separator();
-    make("Camera", "Camera", ax::kInvalidEntityId, true, false, false);
-    make("Directional Light", "Directional Light", ax::kInvalidEntityId, false, true, false);
-    make("Point Light", "Point Light", ax::kInvalidEntityId, false, false, true);
-    make("Audio Source", "Audio Source", ax::kInvalidEntityId, false, false, false);
+    make("Camera", "Camera", stringra::kInvalidEntityId, true, false, false);
+    make("Directional Light", "Directional Light", stringra::kInvalidEntityId, false, true, false);
+    make("Point Light", "Point Light", stringra::kInvalidEntityId, false, false, true);
+    make("Audio Source", "Audio Source", stringra::kInvalidEntityId, false, false, false);
 }
 
 // ===========================================================================
 // Hierarchy（M5-2）：搜索 / 拖拽换父 / 复制 / 解除父子
 // ===========================================================================
 
-bool HierarchyPanel::IsInSubtree(const ax::scene::Entity& node,
-                                 const ax::scene::Entity& root) const {
+bool HierarchyPanel::IsInSubtree(const stringra::scene::Entity& node,
+                                 const stringra::scene::Entity& root) const {
     if (!node.IsValid() || !root.IsValid() || root.world == nullptr) return false;
     auto current = node;
     while (current.IsValid()) {
@@ -508,22 +508,22 @@ bool HierarchyPanel::IsInSubtree(const ax::scene::Entity& node,
     return false;
 }
 
-void HierarchyPanel::ReparentPreservingWorld(ax::editor::EditorContext& ctx,
-                                             const ax::scene::Entity& child,
-                                             const ax::scene::Entity& newParent) {
+void HierarchyPanel::ReparentPreservingWorld(stringra::editor::EditorContext& ctx,
+                                             const stringra::scene::Entity& child,
+                                             const stringra::scene::Entity& newParent) {
     auto* world = ctx.editorWorld;
     if (world == nullptr || !child.IsValid()) return;
 
     // 循环检测：新父不能是 child 自身或其后代。
     if (newParent.IsValid() && IsInSubtree(newParent, child)) {
-        AX_LOG_WARN("editor", "reparent rejected: '{}' is inside the subtree of '{}'",
+        STRINGRA_LOG_WARN("editor", "reparent rejected: '{}' is inside the subtree of '{}'",
                     newParent.GetName(), child.GetName());
         return;
     }
     if (newParent.handle == world->GetParent(child).handle) return;
 
-    const ax::EntityId oldParentId = world->GetParent(child).uuid;
-    const auto before = ax::editor::CaptureTransform(*world, child.uuid);
+    const stringra::EntityId oldParentId = world->GetParent(child).uuid;
+    const auto before = stringra::editor::CaptureTransform(*world, child.uuid);
 
     // 先算世界矩阵，再换成新父的局部矩阵，最后才改层级。
     const glm::mat4 childWorld = ComputeEntityWorldMatrix(*world, child);
@@ -537,53 +537,53 @@ void HierarchyPanel::ReparentPreservingWorld(ax::editor::EditorContext& ctx,
     glm::vec3 translation(0.0f);
     glm::quat rotation(1.0f, 0.0f, 0.0f, 0.0f);
     if (!DecomposeTRS(local, translation, rotation, scale)) {
-        AX_LOG_WARN("editor", "reparent: matrix decomposition failed for '{}'", child.GetName());
+        STRINGRA_LOG_WARN("editor", "reparent: matrix decomposition failed for '{}'", child.GetName());
     }
     auto target = child;   // Add() 非 const，用副本写入
-    auto* transform = target.Get<ax::scene::TransformComponent>();
-    if (transform == nullptr) transform = &target.Add<ax::scene::TransformComponent>();
+    auto* transform = target.Get<stringra::scene::TransformComponent>();
+    if (transform == nullptr) transform = &target.Add<stringra::scene::TransformComponent>();
     transform->position = translation;
     transform->rotation = rotation;
     transform->scale     = scale;
 
     if (ctx.commands != nullptr) {
         ctx.commands->PushExecuted(
-            ctx, std::make_unique<ax::editor::ReparentEntityCommand>(
+            ctx, std::make_unique<stringra::editor::ReparentEntityCommand>(
                      child.uuid, oldParentId, newParent.uuid,
-                     before, ax::editor::CaptureTransform(*world, child.uuid)));
+                     before, stringra::editor::CaptureTransform(*world, child.uuid)));
     }
     ctx.sceneDirty = true;
     ctx.sceneVersion++;
 }
 
-ax::scene::Entity HierarchyPanel::CopySubtree(ax::editor::EditorContext& ctx,
-                                              const ax::scene::Entity& source,
-                                              const ax::scene::Entity& newParent) {
+stringra::scene::Entity HierarchyPanel::CopySubtree(stringra::editor::EditorContext& ctx,
+                                              const stringra::scene::Entity& source,
+                                              const stringra::scene::Entity& newParent) {
     auto* world = ctx.editorWorld;
     if (world == nullptr || !source.IsValid()) return {};
 
     const std::string name = source.GetName().empty() ? "Entity" : source.GetName();
     auto clone = world->CreateEntity(name);
 
-    if (auto* transform = source.Get<ax::scene::TransformComponent>()) {
-        clone.Add<ax::scene::TransformComponent>() = *transform;
+    if (auto* transform = source.Get<stringra::scene::TransformComponent>()) {
+        clone.Add<stringra::scene::TransformComponent>() = *transform;
     } else {
-        clone.Add<ax::scene::TransformComponent>();
+        clone.Add<stringra::scene::TransformComponent>();
     }
-    if (auto* mesh = source.Get<ax::scene::MeshRendererComponent>()) {
-        clone.Add<ax::scene::MeshRendererComponent>() = *mesh;
+    if (auto* mesh = source.Get<stringra::scene::MeshRendererComponent>()) {
+        clone.Add<stringra::scene::MeshRendererComponent>() = *mesh;
     }
-    if (auto* camera = source.Get<ax::scene::CameraComponent>()) {
-        clone.Add<ax::scene::CameraComponent>() = *camera;
+    if (auto* camera = source.Get<stringra::scene::CameraComponent>()) {
+        clone.Add<stringra::scene::CameraComponent>() = *camera;
     }
-    if (auto* light = source.Get<ax::scene::DirectionalLightComponent>()) {
-        clone.Add<ax::scene::DirectionalLightComponent>() = *light;
+    if (auto* light = source.Get<stringra::scene::DirectionalLightComponent>()) {
+        clone.Add<stringra::scene::DirectionalLightComponent>() = *light;
     }
-    if (auto* light = source.Get<ax::scene::PointLightComponent>()) {
-        clone.Add<ax::scene::PointLightComponent>() = *light;
+    if (auto* light = source.Get<stringra::scene::PointLightComponent>()) {
+        clone.Add<stringra::scene::PointLightComponent>() = *light;
     }
-    if (auto* audio = source.Get<ax::scene::AudioSourceComponent>()) {
-        clone.Add<ax::scene::AudioSourceComponent>() = *audio;
+    if (auto* audio = source.Get<stringra::scene::AudioSourceComponent>()) {
+        clone.Add<stringra::scene::AudioSourceComponent>() = *audio;
     }
 
     if (newParent.IsValid()) world->SetParent(clone, newParent);
@@ -591,8 +591,8 @@ ax::scene::Entity HierarchyPanel::CopySubtree(ax::editor::EditorContext& ctx,
     return clone;
 }
 
-ax::scene::Entity HierarchyPanel::DuplicateEntity(ax::editor::EditorContext& ctx,
-                                                  const ax::scene::Entity& source) {
+stringra::scene::Entity HierarchyPanel::DuplicateEntity(stringra::editor::EditorContext& ctx,
+                                                  const stringra::scene::Entity& source) {
     auto* world = ctx.editorWorld;
     if (world == nullptr || !source.IsValid()) return {};
 
@@ -606,11 +606,11 @@ ax::scene::Entity HierarchyPanel::DuplicateEntity(ax::editor::EditorContext& ctx
 
     if (ctx.commands != nullptr) {
         nlohmann::json snapshot;
-        if (ax::scene::EntitiesToJSON(*world, {clone.uuid}, snapshot).ok()) {
+        if (stringra::scene::EntitiesToJSON(*world, {clone.uuid}, snapshot).ok()) {
             ctx.commands->PushExecuted(
-                ctx, std::make_unique<ax::editor::AddEntitiesCommand>(
-                         std::move(snapshot), std::vector<ax::EntityId>{clone.uuid},
-                         std::vector<ax::EntityId>{clone.uuid}));
+                ctx, std::make_unique<stringra::editor::AddEntitiesCommand>(
+                         std::move(snapshot), std::vector<stringra::EntityId>{clone.uuid},
+                         std::vector<stringra::EntityId>{clone.uuid}));
         }
     }
     ctx.sceneDirty = true;
@@ -618,15 +618,15 @@ ax::scene::Entity HierarchyPanel::DuplicateEntity(ax::editor::EditorContext& ctx
     return clone;
 }
 
-void HierarchyPanel::DuplicateSelected(ax::editor::EditorContext& ctx) {
+void HierarchyPanel::DuplicateSelected(stringra::editor::EditorContext& ctx) {
     if (ctx.editorWorld == nullptr || ctx.selection == nullptr) return;
     const auto entity = ctx.editorWorld->FindByUUID(ctx.selection->Primary());
     if (!entity.IsValid()) return;
     DuplicateEntity(ctx, entity);
 }
 
-void HierarchyPanel::DrawEntityContextMenu(ax::editor::EditorContext& ctx,
-                                           const ax::scene::Entity& entity,
+void HierarchyPanel::DrawEntityContextMenu(stringra::editor::EditorContext& ctx,
+                                           const stringra::scene::Entity& entity,
                                            const std::string& label) {
     if (!ImGui::BeginPopupContextItem("##hierarchy_ctx")) return;
 
@@ -649,15 +649,15 @@ void HierarchyPanel::DrawEntityContextMenu(ax::editor::EditorContext& ctx,
     if (ImGui::MenuItem("Delete", nullptr, false, !ctx.playActive)) {
         const auto children = ctx.editorWorld->GetChildren(entity);
         if (!children.empty()) {
-            AX_LOG_WARN("editor", "deleting '{}' also destroys {} child entities",
+            STRINGRA_LOG_WARN("editor", "deleting '{}' also destroys {} child entities",
                         label, children.size());
         }
         if (ctx.commands != nullptr) {
             nlohmann::json snapshot;
-            if (ax::scene::EntitiesToJSON(*ctx.editorWorld, {entity.uuid}, snapshot).ok()) {
+            if (stringra::scene::EntitiesToJSON(*ctx.editorWorld, {entity.uuid}, snapshot).ok()) {
                 ctx.commands->Execute(
-                    ctx, std::make_unique<ax::editor::DeleteEntitiesCommand>(
-                             std::move(snapshot), std::vector<ax::EntityId>{entity.uuid},
+                    ctx, std::make_unique<stringra::editor::DeleteEntitiesCommand>(
+                             std::move(snapshot), std::vector<stringra::EntityId>{entity.uuid},
                              ctx.selection->All()));
             }
         } else {
@@ -670,24 +670,24 @@ void HierarchyPanel::DrawEntityContextMenu(ax::editor::EditorContext& ctx,
     ImGui::EndPopup();
 }
 
-void HierarchyPanel::DrawEntityDragDrop(ax::editor::EditorContext& ctx,
-                                        const ax::scene::Entity& entity,
+void HierarchyPanel::DrawEntityDragDrop(stringra::editor::EditorContext& ctx,
+                                        const stringra::scene::Entity& entity,
                                         const std::string& label) {
     if (ImGui::BeginDragDropSource(ImGuiDragDropFlags_SourceAllowNullID)) {
-        const ax::EntityId payload = entity.uuid;
-        ImGui::SetDragDropPayload("AX_HIERARCHY_ENTITY", &payload, sizeof(payload));
+        const stringra::EntityId payload = entity.uuid;
+        ImGui::SetDragDropPayload("STRINGRA_HIERARCHY_ENTITY", &payload, sizeof(payload));
         ImGui::TextUnformatted(label.c_str());
         ImGui::EndDragDropSource();
     }
     if (ImGui::BeginDragDropTarget()) {
         if (const ImGuiPayload* incoming = ImGui::GetDragDropPayload();
-            incoming != nullptr && incoming->IsDataType("AX_HIERARCHY_ENTITY")) {
-            const ax::EntityId sourceId = *static_cast<const ax::EntityId*>(incoming->Data);
+            incoming != nullptr && incoming->IsDataType("STRINGRA_HIERARCHY_ENTITY")) {
+            const stringra::EntityId sourceId = *static_cast<const stringra::EntityId*>(incoming->Data);
             const auto source = ctx.editorWorld->FindByUUID(sourceId);
             // 自己拖到自己 / 拖进自己的子树都是非法目标：不接收，避免破坏层级。
             if (source.IsValid() && source.handle != entity.handle &&
                 !IsInSubtree(entity, source) && !ctx.playActive) {
-                ImGui::AcceptDragDropPayload("AX_HIERARCHY_ENTITY");
+                ImGui::AcceptDragDropPayload("STRINGRA_HIERARCHY_ENTITY");
                 ReparentPreservingWorld(ctx, source, entity);
             }
         }
@@ -695,7 +695,7 @@ void HierarchyPanel::DrawEntityDragDrop(ax::editor::EditorContext& ctx,
     }
 }
 
-void HierarchyPanel::DrawSearchResults(ax::editor::EditorContext& ctx) {
+void HierarchyPanel::DrawSearchResults(stringra::editor::EditorContext& ctx) {
     auto* world = ctx.editorWorld;
     if (world == nullptr) return;
 
@@ -703,12 +703,12 @@ void HierarchyPanel::DrawSearchResults(ax::editor::EditorContext& ctx) {
 
     // 先收集匹配结果，再绘制：右键 Duplicate/Delete 会改动 registry，
     // 不能边迭代 entt view 边修改。
-    std::vector<ax::scene::Entity> matches;
-    for (auto handle : world->Registry().view<ax::scene::UuidComponent>()) {
-        ax::scene::Entity entity;
+    std::vector<stringra::scene::Entity> matches;
+    for (auto handle : world->Registry().view<stringra::scene::UuidComponent>()) {
+        stringra::scene::Entity entity;
         entity.handle = handle;
         entity.world  = world;
-        if (const auto* uuid = world->GetComponent<ax::scene::UuidComponent>(entity)) {
+        if (const auto* uuid = world->GetComponent<stringra::scene::UuidComponent>(entity)) {
             entity.uuid = uuid->uuid;
         }
         const std::string name = entity.GetName().empty() ? "Entity" : entity.GetName();
@@ -738,8 +738,8 @@ void HierarchyPanel::DrawSearchResults(ax::editor::EditorContext& ctx) {
     }
 }
 
-void HierarchyPanel::DrawEntityNode(ax::editor::EditorContext& ctx,
-                                    const ax::scene::Entity& entity) {
+void HierarchyPanel::DrawEntityNode(stringra::editor::EditorContext& ctx,
+                                    const stringra::scene::Entity& entity) {
     if (!entity.IsValid() || ctx.editorWorld == nullptr) return;
 
     const std::string label = entity.GetName().empty() ? "Entity" : entity.GetName();
@@ -767,7 +767,7 @@ void HierarchyPanel::DrawEntityNode(ax::editor::EditorContext& ctx,
     ImGui::PopID();
 }
 
-void HierarchyPanel::OnDraw(ax::editor::EditorContext& ctx) {
+void HierarchyPanel::OnDraw(stringra::editor::EditorContext& ctx) {
     if (!visible_) return;
     ImGui::Begin(GetName(), &visible_);
 
@@ -795,12 +795,12 @@ void HierarchyPanel::OnDraw(ax::editor::EditorContext& ctx) {
     } else {
         // 只从根实体开始递归；先收集根列表，避免绘制期间创建/删除实体
         // 使 entt view 迭代失效。
-        std::vector<ax::scene::Entity> roots;
-        for (auto handle : ctx.editorWorld->Registry().view<ax::scene::UuidComponent>()) {
-            ax::scene::Entity entity;
+        std::vector<stringra::scene::Entity> roots;
+        for (auto handle : ctx.editorWorld->Registry().view<stringra::scene::UuidComponent>()) {
+            stringra::scene::Entity entity;
             entity.handle = handle;
             entity.world  = ctx.editorWorld;
-            if (const auto* uuid = ctx.editorWorld->GetComponent<ax::scene::UuidComponent>(entity)) {
+            if (const auto* uuid = ctx.editorWorld->GetComponent<stringra::scene::UuidComponent>(entity)) {
                 entity.uuid = uuid->uuid;
             }
             if (ctx.editorWorld->GetParent(entity).IsValid()) continue;
@@ -836,7 +836,7 @@ void HierarchyPanel::OnDraw(ax::editor::EditorContext& ctx) {
                 renaming_.SetName(renameBuffer_);
                 if (ctx.commands != nullptr) {
                     ctx.commands->PushExecuted(
-                        ctx, std::make_unique<ax::editor::RenameEntityCommand>(
+                        ctx, std::make_unique<stringra::editor::RenameEntityCommand>(
                                  renaming_.uuid, before, renameBuffer_));
                 }
                 ctx.sceneDirty = true;
@@ -858,47 +858,47 @@ void HierarchyPanel::OnDraw(ax::editor::EditorContext& ctx) {
 // Viewport
 // ===========================================================================
 
-void ViewportPanel::ReleaseTarget(ax::render::IRenderDevice& device) {
-    if (renderTarget_ != ax::render::kInvalidRenderTarget) {
+void ViewportPanel::ReleaseTarget(stringra::render::IRenderDevice& device) {
+    if (renderTarget_ != stringra::render::kInvalidRenderTarget) {
         device.DestroyRenderTarget(renderTarget_);
-        renderTarget_ = ax::render::kInvalidRenderTarget;
+        renderTarget_ = stringra::render::kInvalidRenderTarget;
     }
-    if (colorTexture_ != ax::render::kInvalidTexture) {
+    if (colorTexture_ != stringra::render::kInvalidTexture) {
         device.DestroyTexture(colorTexture_);
-        colorTexture_ = ax::render::kInvalidTexture;
+        colorTexture_ = stringra::render::kInvalidTexture;
     }
-    if (depthTexture_ != ax::render::kInvalidTexture) {
+    if (depthTexture_ != stringra::render::kInvalidTexture) {
         device.DestroyTexture(depthTexture_);
-        depthTexture_ = ax::render::kInvalidTexture;
+        depthTexture_ = stringra::render::kInvalidTexture;
     }
 }
 
-void ViewportPanel::EnsureTarget(ax::render::IRenderDevice& device, int width, int height) {
+void ViewportPanel::EnsureTarget(stringra::render::IRenderDevice& device, int width, int height) {
     width  = std::max(width, 1);
     height = std::max(height, 1);
     ReleaseTarget(device);
 
-    ax::render::TextureDesc colorDesc;
+    stringra::render::TextureDesc colorDesc;
     colorDesc.width        = static_cast<std::uint32_t>(width);
     colorDesc.height       = static_cast<std::uint32_t>(height);
-    colorDesc.format       = ax::render::TextureFormat::RGBA8;
+    colorDesc.format       = stringra::render::TextureFormat::RGBA8;
     colorDesc.renderTarget = true;
     colorDesc.debugName    = "ViewportColor";
 
-    ax::render::TextureDesc depthDesc;
+    stringra::render::TextureDesc depthDesc;
     depthDesc.width      = static_cast<std::uint32_t>(width);
     depthDesc.height     = static_cast<std::uint32_t>(height);
-    depthDesc.format     = ax::render::TextureFormat::DepthStencil;
+    depthDesc.format     = stringra::render::TextureFormat::DepthStencil;
     depthDesc.debugName  = "ViewportDepth";
 
     auto colorResult = device.CreateTexture2D(colorDesc);
     if (!colorResult) {
-        AX_LOG_ERROR("editor", "viewport color texture failed: {}", colorResult.error().message);
+        STRINGRA_LOG_ERROR("editor", "viewport color texture failed: {}", colorResult.error().message);
         return;
     }
     auto depthResult = device.CreateTexture2D(depthDesc);
     if (!depthResult) {
-        AX_LOG_ERROR("editor", "viewport depth texture failed: {}", depthResult.error().message);
+        STRINGRA_LOG_ERROR("editor", "viewport depth texture failed: {}", depthResult.error().message);
         return;
     }
 
@@ -907,7 +907,7 @@ void ViewportPanel::EnsureTarget(ax::render::IRenderDevice& device, int width, i
 
     auto rtResult = device.CreateRenderTarget(colorTexture_, depthTexture_, "ViewportRT");
     if (!rtResult) {
-        AX_LOG_ERROR("editor", "viewport render target failed: {}", rtResult.error().message);
+        STRINGRA_LOG_ERROR("editor", "viewport render target failed: {}", rtResult.error().message);
         return;
     }
     renderTarget_ = rtResult.value();
@@ -915,33 +915,33 @@ void ViewportPanel::EnsureTarget(ax::render::IRenderDevice& device, int width, i
 
 namespace {
 
-int GizmoAxisIndex(ax::editor::GizmoAxis axis) {
+int GizmoAxisIndex(stringra::editor::GizmoAxis axis) {
     switch (axis) {
-        case ax::editor::GizmoAxis::X: return 0;
-        case ax::editor::GizmoAxis::Y: return 1;
-        case ax::editor::GizmoAxis::Z: return 2;
+        case stringra::editor::GizmoAxis::X: return 0;
+        case stringra::editor::GizmoAxis::Y: return 1;
+        case stringra::editor::GizmoAxis::Z: return 2;
         default: return -1;
     }
 }
 
-ImU32 GizmoAxisColor(ax::editor::GizmoAxis axis, bool highlight) {
+ImU32 GizmoAxisColor(stringra::editor::GizmoAxis axis, bool highlight) {
     const int alpha = highlight ? 255 : 200;
     switch (axis) {
-        case ax::editor::GizmoAxis::X: return IM_COL32(235, 80, 80, alpha);
-        case ax::editor::GizmoAxis::Y: return IM_COL32(110, 220, 110, alpha);
-        case ax::editor::GizmoAxis::Z: return IM_COL32(100, 150, 255, alpha);
+        case stringra::editor::GizmoAxis::X: return IM_COL32(235, 80, 80, alpha);
+        case stringra::editor::GizmoAxis::Y: return IM_COL32(110, 220, 110, alpha);
+        case stringra::editor::GizmoAxis::Z: return IM_COL32(100, 150, 255, alpha);
         default: return IM_COL32(200, 200, 200, alpha);
     }
 }
 
 // 世界空间位移 → 父空间局部位移（Gizmo 本地/世界坐标共用）。
-glm::vec3 WorldDeltaToParentLocal(ax::scene::World& world,
-                                  const ax::scene::Entity& entity,
+glm::vec3 WorldDeltaToParentLocal(stringra::scene::World& world,
+                                  const stringra::scene::Entity& entity,
                                   const glm::vec3& worldDelta) {
     const auto parent = world.GetParent(entity);
     if (!parent.IsValid()) return worldDelta;
 
-    glm::mat3 basis(ax::editor::ComputeEntityWorldMatrix(world, parent));
+    glm::mat3 basis(stringra::editor::ComputeEntityWorldMatrix(world, parent));
     for (int i = 0; i < 3; ++i) {
         if (glm::length(basis[i]) > 1e-6f) basis[i] = glm::normalize(basis[i]);
     }
@@ -950,7 +950,7 @@ glm::vec3 WorldDeltaToParentLocal(ax::scene::World& world,
 
 } // namespace
 
-void ViewportPanel::DrawGizmoOverlay(ax::editor::EditorContext& ctx,
+void ViewportPanel::DrawGizmoOverlay(stringra::editor::EditorContext& ctx,
                                      float itemMinX, float itemMinY) {
     if (ctx.playActive || ctx.editorWorld == nullptr || ctx.selection == nullptr ||
         ctx.camera == nullptr || ctx.selection->IsEmpty()) {
@@ -958,20 +958,20 @@ void ViewportPanel::DrawGizmoOverlay(ax::editor::EditorContext& ctx,
     }
 
     auto entity = ctx.editorWorld->FindByUUID(ctx.selection->Primary());
-    if (!entity.IsValid() || entity.Get<ax::scene::TransformComponent>() == nullptr) return;
+    if (!entity.IsValid() || entity.Get<stringra::scene::TransformComponent>() == nullptr) return;
 
     const float aspect = static_cast<float>(width_) / static_cast<float>(height_);
     const auto camera = ctx.camera->BuildCamera();
-    const auto layout = ax::editor::BuildGizmoLayout(
-        ax::editor::ComputeEntityWorldMatrix(*ctx.editorWorld, entity), gizmoSpace_);
-    const auto screens = ax::editor::BuildAxisScreens(
+    const auto layout = stringra::editor::BuildGizmoLayout(
+        stringra::editor::ComputeEntityWorldMatrix(*ctx.editorWorld, entity), gizmoSpace_);
+    const auto screens = stringra::editor::BuildAxisScreens(
         camera, aspect, layout, static_cast<float>(width_), static_cast<float>(height_),
         90.0f);
 
     ImDrawList* drawList = ImGui::GetForegroundDrawList();
 
-    if (gizmoMode_ == ax::editor::GizmoMode::Rotate) {
-        if (const auto origin = ax::editor::ProjectToScreen(
+    if (gizmoMode_ == stringra::editor::GizmoMode::Rotate) {
+        if (const auto origin = stringra::editor::ProjectToScreen(
                 camera, aspect, layout.origin, static_cast<float>(width_),
                 static_cast<float>(height_))) {
             drawList->AddCircle(
@@ -988,7 +988,7 @@ void ViewportPanel::DrawGizmoOverlay(ax::editor::EditorContext& ctx,
         const ImVec2 b(itemMinX + screen.end.x, itemMinY + screen.end.y);
         drawList->AddLine(a, b, color, highlight ? 3.5f : 2.0f);
 
-        if (gizmoMode_ == ax::editor::GizmoMode::Scale) {
+        if (gizmoMode_ == stringra::editor::GizmoMode::Scale) {
             drawList->AddRectFilled(ImVec2(b.x - 4.0f, b.y - 4.0f),
                                     ImVec2(b.x + 4.0f, b.y + 4.0f), color);
         } else {
@@ -997,39 +997,39 @@ void ViewportPanel::DrawGizmoOverlay(ax::editor::EditorContext& ctx,
     }
 }
 
-bool ViewportPanel::HandleGizmo(ax::editor::EditorContext& ctx, float itemMinX,
+bool ViewportPanel::HandleGizmo(stringra::editor::EditorContext& ctx, float itemMinX,
                                 float itemMinY, float mouseX, float mouseY,
                                 bool imageHovered, bool overToolbar) {
     (void)itemMinX;
     (void)itemMinY;
     if (ctx.playActive) {
         gizmoDragging_ = false;
-        gizmoAxis_     = ax::editor::GizmoAxis::None;
+        gizmoAxis_     = stringra::editor::GizmoAxis::None;
         return false;
     }
     if (ctx.editorWorld == nullptr || ctx.selection == nullptr ||
         ctx.camera == nullptr || ctx.selection->IsEmpty()) {
         gizmoDragging_ = false;
-        gizmoAxis_     = ax::editor::GizmoAxis::None;
+        gizmoAxis_     = stringra::editor::GizmoAxis::None;
         return false;
     }
 
     auto entity = ctx.editorWorld->FindByUUID(ctx.selection->Primary());
-    if (!entity.IsValid() || entity.Get<ax::scene::TransformComponent>() == nullptr) {
+    if (!entity.IsValid() || entity.Get<stringra::scene::TransformComponent>() == nullptr) {
         return false;
     }
 
     ImGuiIO& io = ImGui::GetIO();
     if ((imageHovered || hovered_) && !overToolbar && !io.WantTextInput) {
-        if (ImGui::IsKeyPressed(ImGuiKey_G, false)) gizmoMode_ = ax::editor::GizmoMode::Translate;
-        if (ImGui::IsKeyPressed(ImGuiKey_R, false)) gizmoMode_ = ax::editor::GizmoMode::Rotate;
-        if (ImGui::IsKeyPressed(ImGuiKey_S, false)) gizmoMode_ = ax::editor::GizmoMode::Scale;
+        if (ImGui::IsKeyPressed(ImGuiKey_G, false)) gizmoMode_ = stringra::editor::GizmoMode::Translate;
+        if (ImGui::IsKeyPressed(ImGuiKey_R, false)) gizmoMode_ = stringra::editor::GizmoMode::Rotate;
+        if (ImGui::IsKeyPressed(ImGuiKey_S, false)) gizmoMode_ = stringra::editor::GizmoMode::Scale;
     }
 
     const float aspect = static_cast<float>(width_) / static_cast<float>(height_);
     const auto camera  = ctx.camera->BuildCamera();
-    const auto worldMatrix = ax::editor::ComputeEntityWorldMatrix(*ctx.editorWorld, entity);
-    const auto liveLayout  = ax::editor::BuildGizmoLayout(worldMatrix, gizmoSpace_);
+    const auto worldMatrix = stringra::editor::ComputeEntityWorldMatrix(*ctx.editorWorld, entity);
+    const auto liveLayout  = stringra::editor::BuildGizmoLayout(worldMatrix, gizmoSpace_);
 
     if (gizmoDragging_) {
         if (ctx.selection->Primary() != gizmoEntity_) {
@@ -1040,36 +1040,36 @@ bool ViewportPanel::HandleGizmo(ax::editor::EditorContext& ctx, float itemMinX,
         if (ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
             gizmoBefore_.Apply(*ctx.editorWorld, gizmoEntity_);
             gizmoDragging_ = false;
-            gizmoAxis_     = ax::editor::GizmoAxis::None;
+            gizmoAxis_     = stringra::editor::GizmoAxis::None;
             return true;
         }
 
-        auto* transform = entity.Get<ax::scene::TransformComponent>();
+        auto* transform = entity.Get<stringra::scene::TransformComponent>();
         const int axisIndex = GizmoAxisIndex(gizmoAxis_);
         if (transform == nullptr || axisIndex < 0) return false;
 
         if (ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
-            const auto ray = ax::editor::MakePickRay(
+            const auto ray = stringra::editor::MakePickRay(
                 camera, aspect, mouseX, mouseY,
                 static_cast<float>(width_), static_cast<float>(height_));
             const glm::vec3 viewDirection = glm::normalize(
                 gizmoStartLayout_.origin - camera.position);
 
             switch (gizmoMode_) {
-                case ax::editor::GizmoMode::Translate: {
-                    const auto startRay = ax::editor::MakePickRay(
+                case stringra::editor::GizmoMode::Translate: {
+                    const auto startRay = stringra::editor::MakePickRay(
                         camera, aspect, gizmoStartMouse_.x, gizmoStartMouse_.y,
                         static_cast<float>(width_), static_cast<float>(height_));
-                    const auto startDrag = ax::editor::ComputeTranslateDelta(
+                    const auto startDrag = stringra::editor::ComputeTranslateDelta(
                         startRay, gizmoStartLayout_.origin,
                         gizmoStartLayout_.axis[axisIndex], viewDirection);
-                    const auto nowDrag = ax::editor::ComputeTranslateDelta(
+                    const auto nowDrag = stringra::editor::ComputeTranslateDelta(
                         ray, gizmoStartLayout_.origin,
                         gizmoStartLayout_.axis[axisIndex], viewDirection);
 
                     float delta = nowDrag.alongAxis - startDrag.alongAxis;
                     if (io.KeyShift) {
-                        delta = ax::editor::SnapScalar(delta, ax::editor::kGizmoTranslateSnap);
+                        delta = stringra::editor::SnapScalar(delta, stringra::editor::kGizmoTranslateSnap);
                     }
                     const glm::vec3 worldDelta = gizmoStartLayout_.axis[axisIndex] * delta;
                     const glm::vec3 localDelta =
@@ -1077,25 +1077,25 @@ bool ViewportPanel::HandleGizmo(ax::editor::EditorContext& ctx, float itemMinX,
                     transform->position = gizmoBefore_.position + localDelta;
                     break;
                 }
-                case ax::editor::GizmoMode::Rotate: {
-                    float angle = ax::editor::ComputeScreenAngleDelta(
+                case stringra::editor::GizmoMode::Rotate: {
+                    float angle = stringra::editor::ComputeScreenAngleDelta(
                         gizmoOriginScreen_, gizmoStartMouse_, glm::vec2(mouseX, mouseY));
                     if (io.KeyShift) {
-                        angle = ax::editor::SnapScalar(angle, ax::editor::kGizmoRotateSnapDeg);
+                        angle = stringra::editor::SnapScalar(angle, stringra::editor::kGizmoRotateSnapDeg);
                     }
                     const glm::quat deltaRotation = glm::angleAxis(
                         glm::radians(angle), gizmoStartLayout_.axis[axisIndex]);
-                    transform->rotation = gizmoSpace_ == ax::editor::GizmoSpace::World
+                    transform->rotation = gizmoSpace_ == stringra::editor::GizmoSpace::World
                         ? glm::normalize(deltaRotation * gizmoBefore_.rotation)
                         : glm::normalize(gizmoBefore_.rotation * deltaRotation);
                     break;
                 }
-                case ax::editor::GizmoMode::Scale: {
-                    float factor = ax::editor::ComputeScaleFactor(
+                case stringra::editor::GizmoMode::Scale: {
+                    float factor = stringra::editor::ComputeScaleFactor(
                         gizmoOriginScreen_, gizmoAxisEndScreen_, gizmoStartMouse_,
                         glm::vec2(mouseX, mouseY));
                     if (io.KeyShift) {
-                        factor = ax::editor::SnapScalar(factor, ax::editor::kGizmoScaleSnap);
+                        factor = stringra::editor::SnapScalar(factor, stringra::editor::kGizmoScaleSnap);
                     }
                     transform->scale = gizmoBefore_.scale;
                     transform->scale[axisIndex] = std::max(
@@ -1107,22 +1107,22 @@ bool ViewportPanel::HandleGizmo(ax::editor::EditorContext& ctx, float itemMinX,
         }
 
         if (ImGui::IsMouseReleased(ImGuiMouseButton_Left)) {
-            const auto after = ax::editor::CaptureTransform(*ctx.editorWorld, gizmoEntity_);
+            const auto after = stringra::editor::CaptureTransform(*ctx.editorWorld, gizmoEntity_);
             if (ctx.commands != nullptr) {
                 std::string name = "Edit Transform";
                 switch (gizmoMode_) {
-                    case ax::editor::GizmoMode::Translate: name = "Move Entity"; break;
-                    case ax::editor::GizmoMode::Rotate:    name = "Rotate Entity"; break;
-                    case ax::editor::GizmoMode::Scale:     name = "Scale Entity"; break;
+                    case stringra::editor::GizmoMode::Translate: name = "Move Entity"; break;
+                    case stringra::editor::GizmoMode::Rotate:    name = "Rotate Entity"; break;
+                    case stringra::editor::GizmoMode::Scale:     name = "Scale Entity"; break;
                 }
                 ctx.commands->PushExecuted(
-                    ctx, std::make_unique<ax::editor::TransformCommand>(
+                    ctx, std::make_unique<stringra::editor::TransformCommand>(
                              gizmoEntity_, gizmoBefore_, after, name, false));
             }
             ctx.sceneDirty = true;
             ctx.sceneVersion++;
             gizmoDragging_ = false;
-            gizmoAxis_     = ax::editor::GizmoAxis::None;
+            gizmoAxis_     = stringra::editor::GizmoAxis::None;
             return true;
         }
         return true;
@@ -1130,17 +1130,17 @@ bool ViewportPanel::HandleGizmo(ax::editor::EditorContext& ctx, float itemMinX,
 
     if (imageHovered && !overToolbar &&
         ImGui::IsMouseClicked(ImGuiMouseButton_Left) && !io.KeyAlt) {
-        const auto axis = ax::editor::PickGizmoAxis(
+        const auto axis = stringra::editor::PickGizmoAxis(
             camera, aspect, liveLayout, static_cast<float>(width_),
             static_cast<float>(height_), glm::vec2(mouseX, mouseY), 8.0f);
-        if (axis != ax::editor::GizmoAxis::None) {
-            const auto screens = ax::editor::BuildAxisScreens(
+        if (axis != stringra::editor::GizmoAxis::None) {
+            const auto screens = stringra::editor::BuildAxisScreens(
                 camera, aspect, liveLayout, static_cast<float>(width_),
                 static_cast<float>(height_), 90.0f);
             gizmoDragging_     = true;
             gizmoAxis_         = axis;
             gizmoEntity_       = entity.uuid;
-            gizmoBefore_       = ax::editor::CaptureTransform(*ctx.editorWorld, entity.uuid);
+            gizmoBefore_       = stringra::editor::CaptureTransform(*ctx.editorWorld, entity.uuid);
             gizmoStartLayout_  = liveLayout;
             gizmoStartMouse_   = glm::vec2(mouseX, mouseY);
             gizmoOriginScreen_ = glm::vec2(mouseX, mouseY);
@@ -1161,12 +1161,12 @@ bool ViewportPanel::HandleGizmo(ax::editor::EditorContext& ctx, float itemMinX,
     return false;
 }
 
-void ViewportPanel::OnRender(ax::editor::EditorContext& ctx) {
+void ViewportPanel::OnRender(stringra::editor::EditorContext& ctx) {
     if (!visible_ || ctx.renderDevice == nullptr || resources_ == nullptr) return;
     if (width_ <= 0 || height_ <= 0) return;
-    if (renderTarget_ == ax::render::kInvalidRenderTarget) {
+    if (renderTarget_ == stringra::render::kInvalidRenderTarget) {
         EnsureTarget(*ctx.renderDevice, width_, height_);
-        if (renderTarget_ == ax::render::kInvalidRenderTarget) return;
+        if (renderTarget_ == stringra::render::kInvalidRenderTarget) return;
     }
 
     auto& device = *ctx.renderDevice;
@@ -1179,7 +1179,7 @@ void ViewportPanel::OnRender(ax::editor::EditorContext& ctx) {
     device.BindBackbuffer();
 }
 
-void ViewportPanel::OnDraw(ax::editor::EditorContext& ctx) {
+void ViewportPanel::OnDraw(stringra::editor::EditorContext& ctx) {
     if (!visible_) return;
 
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
@@ -1197,7 +1197,7 @@ void ViewportPanel::OnDraw(ax::editor::EditorContext& ctx) {
         if (ctx.renderDevice != nullptr) EnsureTarget(*ctx.renderDevice, w, h);
     }
 
-    if (colorTexture_ != ax::render::kInvalidTexture && ctx.renderDevice != nullptr) {
+    if (colorTexture_ != stringra::render::kInvalidTexture && ctx.renderDevice != nullptr) {
         void* srv = ctx.renderDevice->GetNativeTextureView(colorTexture_);
         const ImTextureID texId = reinterpret_cast<ImTextureID>(srv);
         ImGui::Image(texId, ImVec2(static_cast<float>(w), static_cast<float>(h)));
@@ -1236,8 +1236,8 @@ void ViewportPanel::OnDraw(ax::editor::EditorContext& ctx) {
                     ctx.camera != nullptr) {
                     const auto camera = ctx.camera->BuildCamera();
                     const float aspect = static_cast<float>(width_) / static_cast<float>(height_);
-                    const ax::editor::PickMeshLookup lookup =
-                        [this](ax::EntityId id) -> const ax::render::Mesh* {
+                    const stringra::editor::PickMeshLookup lookup =
+                        [this](stringra::EntityId id) -> const stringra::render::Mesh* {
                             return resources_ != nullptr ? resources_->GetOrLoadMesh(id) : nullptr;
                         };
 
@@ -1246,17 +1246,17 @@ void ViewportPanel::OnDraw(ax::editor::EditorContext& ctx) {
                         const float x1 = std::max(dragStartX_, mouseX);
                         const float y0 = std::min(dragStartY_, mouseY);
                         const float y1 = std::max(dragStartY_, mouseY);
-                        const auto ids = ax::editor::PickEntitiesInScreenRect(
+                        const auto ids = stringra::editor::PickEntitiesInScreenRect(
                             *ctx.editorWorld, camera, aspect, x0, y0, x1, y1,
                             static_cast<float>(width_), static_cast<float>(height_), lookup);
 
                         if (!additive_) ctx.selection->Clear();
                         for (const auto id : ids) ctx.selection->Add(id);
                     } else if (pressOnImage_) {
-                        const auto ray = ax::editor::MakePickRay(
+                        const auto ray = stringra::editor::MakePickRay(
                             camera, aspect, mouseX, mouseY,
                             static_cast<float>(width_), static_cast<float>(height_));
-                        const auto hit = ax::editor::PickEntity(*ctx.editorWorld, ray, lookup);
+                        const auto hit = stringra::editor::PickEntity(*ctx.editorWorld, ray, lookup);
 
                         if (hit.has_value()) {
                             if (additive_) ctx.selection->Toggle(hit->entity);
@@ -1290,10 +1290,10 @@ void ViewportPanel::OnDraw(ax::editor::EditorContext& ctx) {
             const float aspect = static_cast<float>(width_) / static_cast<float>(height_);
             ImDrawList* drawList = ImGui::GetWindowDrawList();
             for (const auto& line : ctx.physicsDebugLines) {
-                const auto a = ax::editor::ProjectToScreen(
+                const auto a = stringra::editor::ProjectToScreen(
                     camera, aspect, line.a, static_cast<float>(width_),
                     static_cast<float>(height_));
-                const auto b = ax::editor::ProjectToScreen(
+                const auto b = stringra::editor::ProjectToScreen(
                     camera, aspect, line.b, static_cast<float>(width_),
                     static_cast<float>(height_));
                 if (!a || !b) continue;
@@ -1308,21 +1308,21 @@ void ViewportPanel::OnDraw(ax::editor::EditorContext& ctx) {
         // ---- 视口工具条：Gizmo 模式/坐标系 + PIE ----
         ImGui::SetCursorPos(ImVec2(10.0f, 34.0f));
         ImGui::BeginGroup();
-        const auto modeButton = [this](const char* label, ax::editor::GizmoMode mode) {
+        const auto modeButton = [this](const char* label, stringra::editor::GizmoMode mode) {
             const bool active = gizmoMode_ == mode;
             if (active) ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.30f, 0.55f, 0.85f, 1.0f));
             if (ImGui::SmallButton(label)) gizmoMode_ = mode;
             if (active) ImGui::PopStyleColor();
         };
-        modeButton("T", ax::editor::GizmoMode::Translate);
+        modeButton("T", stringra::editor::GizmoMode::Translate);
         ImGui::SameLine();
-        modeButton("R", ax::editor::GizmoMode::Rotate);
+        modeButton("R", stringra::editor::GizmoMode::Rotate);
         ImGui::SameLine();
-        modeButton("S", ax::editor::GizmoMode::Scale);
+        modeButton("S", stringra::editor::GizmoMode::Scale);
         ImGui::SameLine();
-        if (ImGui::SmallButton(gizmoSpace_ == ax::editor::GizmoSpace::World ? "World" : "Local")) {
-            gizmoSpace_ = gizmoSpace_ == ax::editor::GizmoSpace::World
-                ? ax::editor::GizmoSpace::Local : ax::editor::GizmoSpace::World;
+        if (ImGui::SmallButton(gizmoSpace_ == stringra::editor::GizmoSpace::World ? "World" : "Local")) {
+            gizmoSpace_ = gizmoSpace_ == stringra::editor::GizmoSpace::World
+                ? stringra::editor::GizmoSpace::Local : stringra::editor::GizmoSpace::World;
         }
         ImGui::SameLine();
         if (ImGui::Checkbox("Phys", &ctx.showPhysicsDebug)) {
@@ -1361,7 +1361,7 @@ void ViewportPanel::OnDraw(ax::editor::EditorContext& ctx) {
 // Inspector（M5-3 可编辑）
 // ===========================================================================
 
-void InspectorPanel::OnDraw(ax::editor::EditorContext& ctx) {
+void InspectorPanel::OnDraw(stringra::editor::EditorContext& ctx) {
     if (!visible_) return;
     ImGui::Begin(GetName(), &visible_);
 
@@ -1391,7 +1391,7 @@ void InspectorPanel::OnDraw(ax::editor::EditorContext& ctx) {
     }
 
     ImGui::Text("%s", entity.GetName().c_str());
-    ImGui::TextDisabled("uuid %s", ax::ToHexId(entity.uuid).c_str());
+    ImGui::TextDisabled("uuid %s", stringra::ToHexId(entity.uuid).c_str());
     ImGui::Separator();
 
     bool edited = false;
@@ -1403,9 +1403,9 @@ void InspectorPanel::OnDraw(ax::editor::EditorContext& ctx) {
                            "Play mode: Inspector is read-only");
     }
     ImGui::BeginDisabled(readOnly);
-    const auto transformBefore = ax::editor::CaptureTransform(*ctx.editorWorld, entity.uuid);
+    const auto transformBefore = stringra::editor::CaptureTransform(*ctx.editorWorld, entity.uuid);
 
-    if (auto* t = entity.Get<ax::scene::TransformComponent>()) {
+    if (auto* t = entity.Get<stringra::scene::TransformComponent>()) {
         if (ImGui::CollapsingHeader("Transform", ImGuiTreeNodeFlags_DefaultOpen)) {
             if (ReadVec3("Position", t->position)) edited = true;
             if (ReadRotationEuler(t->rotation)) edited = true;
@@ -1413,16 +1413,16 @@ void InspectorPanel::OnDraw(ax::editor::EditorContext& ctx) {
         }
     }
 
-    if (auto* mr = entity.Get<ax::scene::MeshRendererComponent>()) {
+    if (auto* mr = entity.Get<stringra::scene::MeshRendererComponent>()) {
         if (ImGui::CollapsingHeader("Mesh Renderer", ImGuiTreeNodeFlags_DefaultOpen)) {
             if (MeshCombo(ctx, mr->meshUuid)) edited = true;
-            if (AssetSlot(ctx, "Mesh (drop asset)", mr->meshUuid, ax::AssetType::Mesh,
+            if (AssetSlot(ctx, "Mesh (drop asset)", mr->meshUuid, stringra::AssetType::Mesh,
                           entity.GetName())) {
                 edited = true;
             }
             if (MaterialCombo(ctx, mr->materialUuid)) edited = true;
             if (AssetSlot(ctx, "Material (drop asset)", mr->materialUuid,
-                          ax::AssetType::Material, entity.GetName())) {
+                          stringra::AssetType::Material, entity.GetName())) {
                 edited = true;
             }
 
@@ -1434,7 +1434,7 @@ void InspectorPanel::OnDraw(ax::editor::EditorContext& ctx) {
                         edited = true;
                         if (ctx.commands != nullptr) {
                             ctx.commands->PushExecuted(
-                                ctx, std::make_unique<ax::editor::MaterialAlbedoCommand>(
+                                ctx, std::make_unique<stringra::editor::MaterialAlbedoCommand>(
                                          mr->materialUuid, albedoBefore, material->albedo));
                         }
                     }
@@ -1446,9 +1446,9 @@ void InspectorPanel::OnDraw(ax::editor::EditorContext& ctx) {
                     }
 
                     // 贴图槽：拖入 PNG 后立即加载并出现在视口（AC-14）。
-                    ax::AssetId textureAsset = material->albedoTextureAsset;
+                    stringra::AssetId textureAsset = material->albedoTextureAsset;
                     if (AssetSlot(ctx, "Albedo Texture", textureAsset,
-                                  ax::AssetType::Texture, entity.GetName())) {
+                                  stringra::AssetType::Texture, entity.GetName())) {
                         material->albedoTextureAsset = textureAsset;
                         if (ctx.textureLookup) {
                             material->albedoTexture =
@@ -1461,9 +1461,9 @@ void InspectorPanel::OnDraw(ax::editor::EditorContext& ctx) {
         }
     }
 
-    if (auto* audio = entity.Get<ax::scene::AudioSourceComponent>()) {
+    if (auto* audio = entity.Get<stringra::scene::AudioSourceComponent>()) {
         if (ImGui::CollapsingHeader("Audio Source", ImGuiTreeNodeFlags_DefaultOpen)) {
-            if (AssetSlot(ctx, "Audio Clip", audio->clip, ax::AssetType::AudioClip,
+            if (AssetSlot(ctx, "Audio Clip", audio->clip, stringra::AssetType::AudioClip,
                           entity.GetName())) {
                 edited = true;
             }
@@ -1478,7 +1478,7 @@ void InspectorPanel::OnDraw(ax::editor::EditorContext& ctx) {
             }
 
             const bool hasClip =
-                audio->clip != ax::kInvalidAssetId && ctx.playAudio != nullptr;
+                audio->clip != stringra::kInvalidAssetId && ctx.playAudio != nullptr;
             ImGui::BeginDisabled(!hasClip);
             if (ImGui::Button("Play")) ctx.playAudio(audio->clip);
             ImGui::EndDisabled();
@@ -1492,32 +1492,32 @@ void InspectorPanel::OnDraw(ax::editor::EditorContext& ctx) {
         }
     } else if (entity.IsValid()) {
         if (ImGui::Button("Add Audio Source")) {
-            entity.Add<ax::scene::AudioSourceComponent>();
+            entity.Add<stringra::scene::AudioSourceComponent>();
             edited = true;
         }
     }
 
-    if (auto* listener = entity.Get<ax::scene::AudioListenerComponent>()) {
+    if (auto* listener = entity.Get<stringra::scene::AudioListenerComponent>()) {
         if (ImGui::CollapsingHeader("Audio Listener", ImGuiTreeNodeFlags_DefaultOpen)) {
             if (ImGui::Checkbox("Enabled##listener", &listener->enabled)) edited = true;
         }
     } else if (entity.IsValid()) {
         if (ImGui::Button("Add Audio Listener")) {
-            entity.Add<ax::scene::AudioListenerComponent>();
+            entity.Add<stringra::scene::AudioListenerComponent>();
             edited = true;
         }
     }
 
     // ---- M7 物理：Rigid Body + Collider ----
-    if (auto* body = entity.Get<ax::scene::RigidBodyComponent>()) {
+    if (auto* body = entity.Get<stringra::scene::RigidBodyComponent>()) {
         if (ImGui::CollapsingHeader("Rigid Body", ImGuiTreeNodeFlags_DefaultOpen)) {
             int motion = static_cast<int>(body->motion);
             const char* motions[] = {"Static", "Kinematic", "Dynamic"};
             if (ImGui::Combo("Motion", &motion, motions, IM_ARRAYSIZE(motions))) {
-                body->motion = static_cast<ax::scene::BodyMotionType>(motion);
+                body->motion = static_cast<stringra::scene::BodyMotionType>(motion);
                 edited = true;
             }
-            if (body->motion == ax::scene::BodyMotionType::Dynamic) {
+            if (body->motion == stringra::scene::BodyMotionType::Dynamic) {
                 if (ImGui::SliderFloat("Mass", &body->mass, 0.01f, 100.0f, "%.2f kg")) {
                     edited = true;
                 }
@@ -1528,27 +1528,27 @@ void InspectorPanel::OnDraw(ax::editor::EditorContext& ctx) {
         }
     } else if (entity.IsValid()) {
         if (ImGui::Button("Add Rigid Body")) {
-            entity.Add<ax::scene::RigidBodyComponent>();
+            entity.Add<stringra::scene::RigidBodyComponent>();
             edited = true;
         }
     }
 
-    if (auto* collider = entity.Get<ax::scene::ColliderComponent>()) {
+    if (auto* collider = entity.Get<stringra::scene::ColliderComponent>()) {
         if (ImGui::CollapsingHeader("Collider", ImGuiTreeNodeFlags_DefaultOpen)) {
             int shape = static_cast<int>(collider->shape);
             const char* shapes[] = {"Box", "Sphere", "Capsule"};
             if (ImGui::Combo("Shape", &shape, shapes, IM_ARRAYSIZE(shapes))) {
-                collider->shape = static_cast<ax::scene::ColliderShape>(shape);
+                collider->shape = static_cast<stringra::scene::ColliderShape>(shape);
                 edited = true;
             }
             switch (collider->shape) {
-                case ax::scene::ColliderShape::Box:
+                case stringra::scene::ColliderShape::Box:
                     if (ReadVec3("Half Extents", collider->halfExtents)) edited = true;
                     break;
-                case ax::scene::ColliderShape::Sphere:
+                case stringra::scene::ColliderShape::Sphere:
                     if (ReadFloatMin("Radius", collider->radius, 0.001f)) edited = true;
                     break;
-                case ax::scene::ColliderShape::Capsule:
+                case stringra::scene::ColliderShape::Capsule:
                     if (ReadFloatMin("Radius", collider->radius, 0.001f)) edited = true;
                     if (ReadFloatMin("Height", collider->height, 0.001f)) edited = true;
                     break;
@@ -1560,13 +1560,13 @@ void InspectorPanel::OnDraw(ax::editor::EditorContext& ctx) {
         }
     } else if (entity.IsValid()) {
         if (ImGui::Button("Add Collider")) {
-            entity.Add<ax::scene::ColliderComponent>();
+            entity.Add<stringra::scene::ColliderComponent>();
             edited = true;
         }
     }
 
     // ---- M7 逻辑模块 ----
-    if (auto* logic = entity.Get<ax::scene::LogicModuleComponent>()) {
+    if (auto* logic = entity.Get<stringra::scene::LogicModuleComponent>()) {
         if (ImGui::CollapsingHeader("Logic Module", ImGuiTreeNodeFlags_DefaultOpen)) {
             char moduleName[128];
             std::snprintf(moduleName, sizeof(moduleName), "%s", logic->moduleName.c_str());
@@ -1587,12 +1587,12 @@ void InspectorPanel::OnDraw(ax::editor::EditorContext& ctx) {
         }
     } else if (entity.IsValid()) {
         if (ImGui::Button("Add Logic Module")) {
-            entity.Add<ax::scene::LogicModuleComponent>();
+            entity.Add<stringra::scene::LogicModuleComponent>();
             edited = true;
         }
     }
 
-    if (auto* dl = entity.Get<ax::scene::DirectionalLightComponent>()) {
+    if (auto* dl = entity.Get<stringra::scene::DirectionalLightComponent>()) {
         if (ImGui::CollapsingHeader("Directional Light", ImGuiTreeNodeFlags_DefaultOpen)) {
             if (ReadPositiveDirection(dl->direction)) edited = true;
             if (ReadColor("Color", dl->color)) edited = true;
@@ -1600,7 +1600,7 @@ void InspectorPanel::OnDraw(ax::editor::EditorContext& ctx) {
         }
     }
 
-    if (auto* pl = entity.Get<ax::scene::PointLightComponent>()) {
+    if (auto* pl = entity.Get<stringra::scene::PointLightComponent>()) {
         if (ImGui::CollapsingHeader("Point Light", ImGuiTreeNodeFlags_DefaultOpen)) {
             if (ReadColor("Color", pl->color)) edited = true;
             if (ReadFloatMin("Intensity", pl->intensity, 0.0f)) edited = true;
@@ -1608,7 +1608,7 @@ void InspectorPanel::OnDraw(ax::editor::EditorContext& ctx) {
         }
     }
 
-    if (auto* cam = entity.Get<ax::scene::CameraComponent>()) {
+    if (auto* cam = entity.Get<stringra::scene::CameraComponent>()) {
         if (ImGui::CollapsingHeader("Camera", ImGuiTreeNodeFlags_DefaultOpen)) {
             if (ImGui::Checkbox("Orthographic", &cam->orthographic)) edited = true;
 
@@ -1618,7 +1618,7 @@ void InspectorPanel::OnDraw(ax::editor::EditorContext& ctx) {
                     cam->fovYDeg = fov;
                     edited = true;
                 } else {
-                    AX_LOG_WARN("editor", "rejected FOV {} (allowed 1..179)", fov);
+                    STRINGRA_LOG_WARN("editor", "rejected FOV {} (allowed 1..179)", fov);
                 }
             }
 
@@ -1628,7 +1628,7 @@ void InspectorPanel::OnDraw(ax::editor::EditorContext& ctx) {
                     cam->nearPlane = nearPlane;
                     edited = true;
                 } else {
-                    AX_LOG_WARN("editor", "rejected near plane {} (must be > 0)", nearPlane);
+                    STRINGRA_LOG_WARN("editor", "rejected near plane {} (must be > 0)", nearPlane);
                 }
             }
 
@@ -1638,7 +1638,7 @@ void InspectorPanel::OnDraw(ax::editor::EditorContext& ctx) {
                     cam->farPlane = farPlane;
                     edited = true;
                 } else {
-                    AX_LOG_WARN("editor", "rejected far plane {} (must be > near)",
+                    STRINGRA_LOG_WARN("editor", "rejected far plane {} (must be > near)",
                                 farPlane);
                 }
             }
@@ -1648,16 +1648,16 @@ void InspectorPanel::OnDraw(ax::editor::EditorContext& ctx) {
     ImGui::EndDisabled();
 
     if (!readOnly && edited && ctx.commands != nullptr) {
-        if (entity.Get<ax::scene::TransformComponent>() != nullptr) {
+        if (entity.Get<stringra::scene::TransformComponent>() != nullptr) {
             const auto transformAfter =
-                ax::editor::CaptureTransform(*ctx.editorWorld, entity.uuid);
+                stringra::editor::CaptureTransform(*ctx.editorWorld, entity.uuid);
             const bool changed =
                 glm::length(transformAfter.position - transformBefore.position) > 1e-6f ||
                 glm::length(transformAfter.scale - transformBefore.scale) > 1e-6f ||
                 std::abs(glm::dot(transformAfter.rotation, transformBefore.rotation)) < 0.99999f;
             if (changed) {
                 ctx.commands->PushExecuted(
-                    ctx, std::make_unique<ax::editor::TransformCommand>(
+                    ctx, std::make_unique<stringra::editor::TransformCommand>(
                              entity.uuid, transformBefore, transformAfter, "Edit Transform"));
             }
         }
@@ -1675,7 +1675,7 @@ void InspectorPanel::OnDraw(ax::editor::EditorContext& ctx) {
 // Console
 // ===========================================================================
 
-void ConsolePanel::OnDraw(ax::editor::EditorContext& ctx) {
+void ConsolePanel::OnDraw(stringra::editor::EditorContext& ctx) {
     if (!visible_) return;
     ImGui::Begin(GetName(), &visible_);
 
@@ -1686,7 +1686,7 @@ void ConsolePanel::OnDraw(ax::editor::EditorContext& ctx) {
     }
 
     if (ImGui::Combo("Level", &levelFilter_, kLevelNames, IM_ARRAYSIZE(kLevelNames))) {
-        ctx.console->SetLevelFilter(static_cast<ax::LogLevel>(levelFilter_));
+        ctx.console->SetLevelFilter(static_cast<stringra::LogLevel>(levelFilter_));
     }
     ImGui::SameLine();
     char category[64];
@@ -1746,7 +1746,7 @@ void ConsolePanel::OnDraw(ax::editor::EditorContext& ctx) {
 // Stats
 // ===========================================================================
 
-void StatsPanel::OnDraw(ax::editor::EditorContext& ctx) {
+void StatsPanel::OnDraw(stringra::editor::EditorContext& ctx) {
     if (!visible_) return;
     ImGui::Begin(GetName(), &visible_);
 
@@ -1780,35 +1780,35 @@ namespace {
 
 constexpr const char* kAssetFilterNames[] = {"All", "Texture", "Mesh", "Material", "Audio"};
 
-bool MatchesTypeFilter(ax::AssetType type, int filter) {
+bool MatchesTypeFilter(stringra::AssetType type, int filter) {
     switch (filter) {
-    case 1: return type == ax::AssetType::Texture;
-    case 2: return type == ax::AssetType::Mesh;
-    case 3: return type == ax::AssetType::Material;
-    case 4: return type == ax::AssetType::AudioClip;
+    case 1: return type == stringra::AssetType::Texture;
+    case 2: return type == stringra::AssetType::Mesh;
+    case 3: return type == stringra::AssetType::Material;
+    case 4: return type == stringra::AssetType::AudioClip;
     default: return true;
     }
 }
 
-bool MatchesSearch(const ax::AssetMeta& meta, const char* search) {
+bool MatchesSearch(const stringra::AssetMeta& meta, const char* search) {
     if (search == nullptr || search[0] == '\0') return true;
     const std::string needle = ToLowerCopy(search);
     return ToLowerCopy(meta.sourcePath).find(needle) != std::string::npos;
 }
 
-const char* AssetTypeTag(ax::AssetType type) {
+const char* AssetTypeTag(stringra::AssetType type) {
     switch (type) {
-    case ax::AssetType::Texture:   return "TEX";
-    case ax::AssetType::Mesh:      return "MESH";
-    case ax::AssetType::Material:  return "MAT";
-    case ax::AssetType::AudioClip: return "AUD";
+    case stringra::AssetType::Texture:   return "TEX";
+    case stringra::AssetType::Mesh:      return "MESH";
+    case stringra::AssetType::Material:  return "MAT";
+    case stringra::AssetType::AudioClip: return "AUD";
     default:                        return "?";
     }
 }
 
 } // namespace
 
-void AssetBrowserPanel::OnDraw(ax::editor::EditorContext& ctx) {
+void AssetBrowserPanel::OnDraw(stringra::editor::EditorContext& ctx) {
     if (!visible_) return;
     ImGui::Begin(GetName(), &visible_);
 
@@ -1851,23 +1851,23 @@ void AssetBrowserPanel::OnDraw(ax::editor::EditorContext& ctx) {
         for (const auto& info : BuiltinMeshCatalog()) {
             ImGui::PushID(info.id);
             ImGui::BulletText("%s  (%s)", std::string(info.name).c_str(),
-                              ax::ToHexId(info.id).c_str());
-            DrawAssetDragSource(ctx, info.id, ax::AssetType::Mesh, info.name);
+                              stringra::ToHexId(info.id).c_str());
+            DrawAssetDragSource(ctx, info.id, stringra::AssetType::Mesh, info.name);
             ImGui::PopID();
         }
     }
 
     // ---- 项目资源 ----
-    std::vector<const ax::AssetMeta*> visible;
+    std::vector<const stringra::AssetMeta*> visible;
     visible.reserve(ctx.assets->All().size());
-    for (const ax::AssetMeta& meta : ctx.assets->All()) {
+    for (const stringra::AssetMeta& meta : ctx.assets->All()) {
         if (!MatchesTypeFilter(meta.type, typeFilter_)) continue;
         if (!MatchesSearch(meta, searchBuffer_)) continue;
         visible.push_back(&meta);
     }
 
     if (visible.empty()) {
-        ImGui::TextDisabled("No assets match. 把 PNG / glTF / OBJ / WAV / .axmat 拖到这里导入。");
+        ImGui::TextDisabled("No assets match. 把 PNG / glTF / OBJ / WAV / .sgrmat 拖到这里导入。");
     } else if (gridView_) {
         const float cellWidth = 124.0f;
         const float available = ImGui::GetContentRegionAvail().x;
@@ -1875,7 +1875,7 @@ void AssetBrowserPanel::OnDraw(ax::editor::EditorContext& ctx) {
         columns = std::max(columns, 1);
 
         ImGui::Columns(columns, nullptr, false);
-        for (const ax::AssetMeta* meta : visible) {
+        for (const stringra::AssetMeta* meta : visible) {
             ImGui::PushID(static_cast<int>(meta->id));
             const bool selected = meta->id == selected_;
             if (meta->missing) ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.4f, 0.35f, 1.0f));
@@ -1911,7 +1911,7 @@ void AssetBrowserPanel::OnDraw(ax::editor::EditorContext& ctx) {
             ImGui::TableSetupColumn("Status", ImGuiTableColumnFlags_WidthFixed, 64.0f);
             ImGui::TableHeadersRow();
 
-            for (const ax::AssetMeta* meta : visible) {
+            for (const stringra::AssetMeta* meta : visible) {
                 ImGui::PushID(static_cast<int>(meta->id));
                 ImGui::TableNextRow();
 
@@ -1946,7 +1946,7 @@ void AssetBrowserPanel::OnDraw(ax::editor::EditorContext& ctx) {
     }
 
     // ---- 选中项详情 ----
-    if (const ax::AssetMeta* selected = ctx.assets->Find(selected_)) {
+    if (const stringra::AssetMeta* selected = ctx.assets->Find(selected_)) {
         ImGui::Separator();
         ImGui::Text("%s  [%s]", selected->sourcePath.c_str(), AssetTypeTag(selected->type));
         ImGui::TextDisabled("id %s  importer %s", ToHexId(selected->id).c_str(),
@@ -1955,7 +1955,7 @@ void AssetBrowserPanel::OnDraw(ax::editor::EditorContext& ctx) {
             ImGui::TextColored(ImVec4(1.0f, 0.4f, 0.35f, 1.0f),
                                "源文件缺失：视口将显示洋红棋盘，Console 有 error");
         }
-        if (selected->type == ax::AssetType::AudioClip) {
+        if (selected->type == stringra::AssetType::AudioClip) {
             ImGui::BeginDisabled(ctx.playAudio == nullptr || selected->missing);
             if (ImGui::Button("Play")) ctx.playAudio(selected->id);
             ImGui::EndDisabled();
@@ -1980,12 +1980,12 @@ void AssetBrowserPanel::OnDraw(ax::editor::EditorContext& ctx) {
 // Network 面板（M9）：状态 / RTT / 丢包 / 消息统计 / 延迟丢包模拟。
 // ===========================================================================
 
-void NetworkPanel::OnDraw(ax::editor::EditorContext& ctx) {
+void NetworkPanel::OnDraw(stringra::editor::EditorContext& ctx) {
     if (!visible_) return;
     ImGui::Begin(GetName(), &visible_);
 
-#if !defined(AX_NET_AVAILABLE)
-    ImGui::TextDisabled("Network disabled in this build (AX_ENABLE_NET=OFF)");
+#if !defined(STRINGRA_NET_AVAILABLE)
+    ImGui::TextDisabled("Network disabled in this build (STRINGRA_ENABLE_NET=OFF)");
     ImGui::End();
     return;
 #else
@@ -1995,10 +1995,10 @@ void NetworkPanel::OnDraw(ax::editor::EditorContext& ctx) {
         return;
     }
 
-    using ax::net::ClientConnectionState;
-    using ax::net::NetworkRole;
+    using stringra::net::ClientConnectionState;
+    using stringra::net::NetworkRole;
 
-    const ax::net::NetworkStatus status = ctx.network->Status();
+    const stringra::net::NetworkStatus status = ctx.network->Status();
     const char* roleText = "Offline";
     switch (status.role) {
     case NetworkRole::Server: roleText = "Server"; break;
@@ -2089,7 +2089,7 @@ void NetworkPanel::OnDraw(ax::editor::EditorContext& ctx) {
     if (latencyMs_ < 0) latencyMs_ = 0;
     ImGui::SliderFloat("Packet loss", &lossPercent_, 0.0f, 20.0f, "%.1f %%");
     if (ImGui::Button("Apply simulation")) {
-        ax::net::NetSimulation simulation;
+        stringra::net::NetSimulation simulation;
         simulation.latencyMs = static_cast<std::uint32_t>(latencyMs_);
         simulation.packetLoss = std::clamp(lossPercent_ / 100.0f, 0.0f, 1.0f);
         ctx.network->SetSimulation(simulation);
@@ -2098,7 +2098,7 @@ void NetworkPanel::OnDraw(ax::editor::EditorContext& ctx) {
 
     if (status.role == NetworkRole::Server) {
         ImGui::SeparatorText("Connected clients");
-        const std::vector<ax::net::NetworkClientInfo> clients = ctx.network->Clients();
+        const std::vector<stringra::net::NetworkClientInfo> clients = ctx.network->Clients();
         if (clients.empty()) {
             ImGui::TextDisabled("none");
         } else {
@@ -2116,4 +2116,4 @@ void NetworkPanel::OnDraw(ax::editor::EditorContext& ctx) {
 #endif
 }
 
-} // namespace ax::editor
+} // namespace stringra::editor

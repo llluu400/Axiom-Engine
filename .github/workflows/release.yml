@@ -43,7 +43,7 @@ jobs:
           $version = $env:INPUT_VERSION
           if (-not $version) { $version = $env:GITHUB_REF_NAME.TrimStart('v') }
           if (-not $version) { throw "cannot determine release version" }
-          "AXIOM_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "STRINGRA_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
       - name: Cache vcpkg binary cache
         uses: actions/cache@v4
@@ -74,14 +74,14 @@ jobs:
         shell: pwsh
         run: |
           pwsh -NoProfile -File tools/package.ps1 `
-            -Preset windows-x64-release -Version $env:AXIOM_VERSION `
+            -Preset windows-x64-release -Version $env:STRINGRA_VERSION `
             -SkipBuild -Symbols -Installer
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('v{0}', env.AXIOM_VERSION) }}
-          name: Axiom Engine ${{ env.AXIOM_VERSION }}
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('v{0}', env.STRINGRA_VERSION) }}
+          name: Stringra ${{ env.STRINGRA_VERSION }}
           generate_release_notes: true
           files: |
             dist/*-portable.zip

@@ -1,12 +1,12 @@
-add_library(ax_audio STATIC
+add_library(stringra_audio STATIC
     src/AudioSystem.cpp
 )
 
-target_include_directories(ax_audio PUBLIC include)
-target_link_libraries(ax_audio PUBLIC ax_core ax_math ax_scene)
-target_link_libraries(ax_audio PRIVATE ax_miniaudio)
+target_include_directories(stringra_audio PUBLIC include)
+target_link_libraries(stringra_audio PUBLIC stringra_core stringra_math stringra_scene)
+target_link_libraries(stringra_audio PRIVATE stringra_miniaudio)
 
 find_package(Threads REQUIRED)
-target_link_libraries(ax_audio PRIVATE Threads::Threads ${CMAKE_DL_LIBS} m)
+target_link_libraries(stringra_audio PRIVATE Threads::Threads ${CMAKE_DL_LIBS} m)
 
-target_compile_definitions(ax_audio PUBLIC AX_AUDIO_AVAILABLE=1)
+target_compile_definitions(stringra_audio PUBLIC STRINGRA_AUDIO_AVAILABLE=1)

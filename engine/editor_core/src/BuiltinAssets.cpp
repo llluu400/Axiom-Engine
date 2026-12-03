@@ -1,17 +1,17 @@
-#include "ax/editor_core/BuiltinAssets.h"
+#include "stringra/editor_core/BuiltinAssets.h"
 
-#include "ax/render/Mesh.h"
+#include "stringra/render/Mesh.h"
 
-namespace ax::editor {
+namespace stringra::editor {
 
 namespace {
 
 // 固定 UUID：含义是 "内置网格"，高位标记 0xB1 便于人工识别。
-constexpr ax::EntityId kCubeId   = 0xB100000000000001ull;
-constexpr ax::EntityId kSphereId = 0xB100000000000002ull;
-constexpr ax::EntityId kPlaneId  = 0xB100000000000003ull;
-constexpr ax::EntityId kQuadId   = 0xB100000000000004ull;
-constexpr ax::EntityId kDefaultMaterialId = 0xB1A0000000000001ull;
+constexpr stringra::EntityId kCubeId   = 0xB100000000000001ull;
+constexpr stringra::EntityId kSphereId = 0xB100000000000002ull;
+constexpr stringra::EntityId kPlaneId  = 0xB100000000000003ull;
+constexpr stringra::EntityId kQuadId   = 0xB100000000000004ull;
+constexpr stringra::EntityId kDefaultMaterialId = 0xB1A0000000000001ull;
 
 std::vector<BuiltinMeshInfo> BuildCatalog() {
     return {
@@ -36,37 +36,37 @@ const BuiltinMeshInfo* FindBuiltinMesh(std::string_view name) {
     return nullptr;
 }
 
-const BuiltinMeshInfo* FindBuiltinMeshById(ax::EntityId id) {
-    if (id == ax::kInvalidEntityId) return nullptr;
+const BuiltinMeshInfo* FindBuiltinMeshById(stringra::EntityId id) {
+    if (id == stringra::kInvalidEntityId) return nullptr;
     for (const auto& info : BuiltinMeshCatalog()) {
         if (info.id == id) return &info;
     }
     return nullptr;
 }
 
-ax::render::Mesh BuildBuiltinMesh(ax::EntityId id) {
+stringra::render::Mesh BuildBuiltinMesh(stringra::EntityId id) {
     const BuiltinMeshInfo* info = FindBuiltinMeshById(id);
     if (info == nullptr) return {};
 
-    ax::render::Mesh mesh;
+    stringra::render::Mesh mesh;
     switch (info->kind) {
         case BuiltinMeshKind::Cube:
-            mesh = ax::render::primitives::MakeCube();
+            mesh = stringra::render::primitives::MakeCube();
             break;
         case BuiltinMeshKind::Sphere:
-            mesh = ax::render::primitives::MakeSphere(32, 16);
+            mesh = stringra::render::primitives::MakeSphere(32, 16);
             break;
         case BuiltinMeshKind::Plane:
-            mesh = ax::render::primitives::MakePlane(40.0f, 1);
+            mesh = stringra::render::primitives::MakePlane(40.0f, 1);
             break;
         case BuiltinMeshKind::Quad:
-            mesh = ax::render::primitives::MakeQuad(1.0f, 1.0f);
+            mesh = stringra::render::primitives::MakeQuad(1.0f, 1.0f);
             break;
     }
     mesh.debugName = std::string(info->name);
     return mesh;
 }
 
-ax::EntityId DefaultMaterialId() { return kDefaultMaterialId; }
+stringra::EntityId DefaultMaterialId() { return kDefaultMaterialId; }
 
-} // namespace ax::editor
+} // namespace stringra::editor

@@ -1,6 +1,6 @@
-#include "ax/render/IRenderDevice.h"
-#include "ax/render/RenderTypes.h"
-#include "ax/render_d3d11/D3D11Device.h"
+#include "stringra/render/IRenderDevice.h"
+#include "stringra/render/RenderTypes.h"
+#include "stringra/render_d3d11/D3D11Device.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -8,7 +8,7 @@
 #include <memory>
 #include <utility>
 
-using namespace ax;
+using namespace stringra;
 
 // AC-05：WARP 设备 + 离屏 RT + 清屏后像素读回。
 TEST_CASE("WARP 离屏 RT 清屏后像素读回", "[integration][warp]") {

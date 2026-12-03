@@ -1,23 +1,23 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
-#include "ax/physics/PhysicsSystem.h"
-#include "ax/scene/World.h"
-#include "ax/scene/components/PhysicsComponents.h"
-#include "ax/scene/components/TransformComponent.h"
+#include "stringra/physics/PhysicsSystem.h"
+#include "stringra/scene/World.h"
+#include "stringra/scene/components/PhysicsComponents.h"
+#include "stringra/scene/components/TransformComponent.h"
 
 #include <glm/glm.hpp>
 
-using ax::scene::BodyMotionType;
-using ax::scene::ColliderComponent;
-using ax::scene::ColliderShape;
-using ax::scene::RigidBodyComponent;
-using ax::scene::TransformComponent;
-using ax::scene::World;
+using stringra::scene::BodyMotionType;
+using stringra::scene::ColliderComponent;
+using stringra::scene::ColliderShape;
+using stringra::scene::RigidBodyComponent;
+using stringra::scene::TransformComponent;
+using stringra::scene::World;
 
 namespace {
 
-ax::scene::Entity AddBody(World& world, std::string name, BodyMotionType motion,
+stringra::scene::Entity AddBody(World& world, std::string name, BodyMotionType motion,
                           ColliderShape shape, glm::vec3 position) {
     auto entity = world.CreateEntity(std::move(name));
     TransformComponent transform;
@@ -46,7 +46,7 @@ TEST_CASE("Physics: dynamic sphere falls and rests on static box", "[physics]") 
     auto sphere = AddBody(world, "Sphere", BodyMotionType::Dynamic, ColliderShape::Sphere,
                           glm::vec3(0.0f, 5.0f, 0.0f));
 
-    ax::physics::PhysicsSystem physics(world);
+    stringra::physics::PhysicsSystem physics(world);
     physics.SyncBodiesFromWorld();
     REQUIRE(physics.BodyCount() == 2);
 
@@ -69,10 +69,10 @@ TEST_CASE("Physics: raycast hits and misses", "[physics]") {
     World world;
     auto ground = AddBody(world, "Ground", BodyMotionType::Static, ColliderShape::Box,
                           glm::vec3(0.0f, -0.5f, 0.0f));
-    ax::physics::PhysicsSystem physics(world);
+    stringra::physics::PhysicsSystem physics(world);
     physics.SyncBodiesFromWorld();
 
-    ax::Ray down;
+    stringra::Ray down;
     down.origin = glm::vec3(2.0f, 3.0f, 3.0f);
     down.direction = glm::vec3(0.0f, -1.0f, 0.0f);
     auto hit = physics.Raycast(down, 10.0f);
@@ -80,7 +80,7 @@ TEST_CASE("Physics: raycast hits and misses", "[physics]") {
     CHECK(hit.entity == ground.uuid);
     CHECK(hit.distance == Catch::Approx(3.0f).margin(0.05f));
 
-    ax::Ray up;
+    stringra::Ray up;
     up.origin = glm::vec3(2.0f, 3.0f, 3.0f);
     up.direction = glm::vec3(0.0f, 1.0f, 0.0f);
     CHECK_FALSE(physics.Raycast(up, 10.0f).hit);
@@ -90,7 +90,7 @@ TEST_CASE("Physics: debug lines toggle and body removal", "[physics]") {
     World world;
     auto sphere = AddBody(world, "Sphere", BodyMotionType::Dynamic, ColliderShape::Sphere,
                           glm::vec3(0.0f, 2.0f, 0.0f));
-    ax::physics::PhysicsSystem physics(world);
+    stringra::physics::PhysicsSystem physics(world);
     physics.SyncBodiesFromWorld();
 
     CHECK(physics.BuildDebugLines().empty());
@@ -111,7 +111,7 @@ TEST_CASE("Physics: repeated play/stop does not leak bodies", "[physics]") {
         AddBody(world, "Sphere", BodyMotionType::Dynamic, ColliderShape::Sphere,
                 glm::vec3(0.0f, 3.0f, 0.0f));
         {
-            ax::physics::PhysicsSystem physics(world);
+            stringra::physics::PhysicsSystem physics(world);
             physics.SyncBodiesFromWorld();
             REQUIRE(physics.BodyCount() == 2);
             physics.Step(1.0f / 60.0f);

@@ -47,7 +47,7 @@ MVP 的定位是"能证明架构成立的最小闭环"，不是可发布产品�
 | FR-CORE-03 | 窗口：创建/销毁/尺寸/DPI/最小化/焦点/关闭请求/窗口标题 | 最小化时不渲染；高 DPI 下 UI 不模糊 |
 | FR-CORE-04 | 输入：键盘/鼠标状态与边沿、相对鼠标、文本输入、IME、剪贴板、文件拖放 | 中文输入法可输入实体名；拖入 .gltf 能被 Asset Browser 接收 |
 | FR-CORE-05 | 日志：分级（trace/debug/info/warn/error/critical）、分类（core/render/scene/asset/physics/audio/logic/editor）、多 sink（编辑器 Console、滚动文件、VS 输出窗口） | Console 能看到分类与级别；日志文件在 `Logs/` 下 |
-| FR-CORE-06 | 错误处理：可预期失败返回 `ax::Result<T>`（错误码+消息），编程错误用断言；异常不得跨模块 DLL 边界 | 加载不存在文件时提示且不崩溃 |
+| FR-CORE-06 | 错误处理：可预期失败返回 `stringra::Result<T>`（错误码+消息），编程错误用断言；异常不得跨模块 DLL 边界 | 加载不存在文件时提示且不崩溃 |
 | FR-CORE-07 | 数学：vec/quat/mat、变换合成与分解、射线、AABB/OBB、视锥、投影/反投影 | 单元测试覆盖变换往返、射线求交 |
 | FR-CORE-08 | 路径：项目根沙箱、`/` 归一化、拒绝 `..` 越界、大小写不敏感查找（Windows） | 越界路径被拒绝并记录错误 |
 | FR-CORE-09 | 动态库：加载/符号查找/卸载，错误信息可读 | 加载失败输出系统错误码 |
@@ -60,7 +60,7 @@ MVP 的定位是"能证明架构成立的最小闭环"，不是可发布产品�
 | FR-SCENE-01 | World：创建/延迟销毁实体，稳定 `EntityId`（64 位，序列化为 hex 字符串），UUID↔实体映射 | 删除父实体时子实体按规则处理并记录 |
 | FR-SCENE-02 | 层级：父引用 + 世界变换；禁止环；编辑器可拖拽改父子 | 环检测报错；拖动后世界位置正确 |
 | FR-SCENE-03 | 组件：见 4.2.1 组件表；组件类型注册表驱动序列化与 Inspector | 新增组件只需注册一处即可存/读/编辑 |
-| FR-SCENE-04 | 序列化：`.axscene` JSON，含 `schema`/`version`，保存→加载往返一致（数值精度除外） | 往返后层级/组件/资源引用一致 |
+| FR-SCENE-04 | 序列化：`.sgrscene` JSON，含 `schema`/`version`，保存→加载往返一致（数值精度除外） | 往返后层级/组件/资源引用一致 |
 | FR-SCENE-05 | 兼容性：未知组件忽略并 warn；版本升级有迁移函数入口 | 手改 JSON 加未知组件不崩 |
 | FR-SCENE-06 | 世界生命周期：编辑器世界与运行时世界可独立存在（PIE 隔离） | 停止 Play 后编辑世界恢复原状 |
 | FR-SCENE-07 | 拾取/包围盒：MeshRenderer 提供本地 AABB，供选择与 Gizmo 使用 | 空场景点击空白不误选 |
@@ -93,7 +93,7 @@ MVP 的定位是"能证明架构成立的最小闭环"，不是可发布产品�
 | FR-RENDER-03 | 网格：顶点/索引缓冲、submesh、多材质槽、动态线渲染 | 导入的 glTF 多部件正确分材质 |
 | FR-RENDER-04 | 相机：透视投影、视口宽高比、深度范围 0..1（D3D 约定） | 不同宽高比不变形 |
 | FR-RENDER-05 | 光照：1 个平行光 + 最多 8 个点光，Blinn-Phong；方向光可旋转 | 旋转光源方向，明暗正确 |
-| FR-RENDER-06 | 材质：`.axmat` JSON（baseColor、roughness、metallic、albedo 贴图、tiling） | 改材质参数视口即时变化 |
+| FR-RENDER-06 | 材质：`.sgrmat` JSON（baseColor、roughness、metallic、albedo 贴图、tiling） | 改材质参数视口即时变化 |
 | FR-RENDER-07 | 贴图：PNG/JPG/TGA 导入，sRGB 采样约定，最近/线性过滤 | 贴图显示无通道错乱 |
 | FR-RENDER-08 | 调试绘制：网格地面、物理碰撞线框、选中包围盒 | 可开关物理调试 |
 | FR-RENDER-09 | 渲染后端选择走工厂函数；未实现后端返回明确错误 | DX12 后端选择时给出"未实现"错误而非崩溃 |
@@ -107,7 +107,7 @@ MVP 的定位是"能证明架构成立的最小闭环"，不是可发布产品�
 |---|---|---|
 | FR-ASSET-01 | `AssetId`（64 位）+ 每源文件 `.meta` 边车（uuid、importer、settings、源哈希） | 首次扫描生成 `.meta`，后续保持稳定 |
 | FR-ASSET-02 | 资源管理器：类型化加载、引用计数句柄、显式重载、卸载 | 场景卸载后资源可被回收 |
-| FR-ASSET-03 | 导入：`.gltf/.glb/.obj`（Assimp）、PNG/JPG/TGA（stb_image）、WAV/MP3/FLAC（miniaudio 解码）、`.axmat` | 拖入即导入并可在 Inspector 引用 |
+| FR-ASSET-03 | 导入：`.gltf/.glb/.obj`（Assimp）、PNG/JPG/TGA（stb_image）、WAV/MP3/FLAC（miniaudio 解码）、`.sgrmat` | 拖入即导入并可在 Inspector 引用 |
 | FR-ASSET-04 | 资源引用：场景/材质中以 `AssetId` 存储，运行时按资源库解析路径 | 移动项目目录后仍能加载（相对项目根） |
 | FR-ASSET-05 | 缺失资源：洋红棋盘占位 + Console error，占位不写回场景 | 删掉贴图后重新加载场景有明确提示 |
 | FR-ASSET-06 | Asset Browser：扫描项目 `assets/`，网格/列表视图，拖拽到 Inspector/视口 | 拖拽到 MeshRenderer 槽生效 |
@@ -153,7 +153,7 @@ MVP 的定位是"能证明架构成立的最小闭环"，不是可发布产品�
 
 | 编号 | 需求 | 验收要点 |
 |---|---|---|
-| FR-AUDIO-01 | 设备初始化/关闭；支持无设备模式（`AX_AUDIO_NULL=1`）用于 CI | CI 跑音频测试不报错 |
+| FR-AUDIO-01 | 设备初始化/关闭；支持无设备模式（`STRINGRA_AUDIO_NULL=1`）用于 CI | CI 跑音频测试不报错 |
 | FR-AUDIO-02 | 音频源：Play/Stop/Pause、volume、pitch、loop、playOnStart | Inspector 里点 Play 能听到 |
 | FR-AUDIO-03 | 空间化：监听者取 primary Camera 实体（无则警告），min/max 距离线性衰减 | 远离声源音量减小 |
 | FR-AUDIO-04 | 主音量与总静音 | 菜单可调，立即生效 |
@@ -165,7 +165,7 @@ MVP 的定位是"能证明架构成立的最小闭环"，不是可发布产品�
 
 | 编号 | 需求 | 验收要点 |
 |---|---|---|
-| FR-LOGIC-01 | C ABI：`AxGetModuleDesc()`，版本与结构尺寸校验；仅 POD 与不透明指针跨边界 | ABI 不匹配时拒绝加载并报错 |
+| FR-LOGIC-01 | C ABI：`StringraGetModuleDesc()`，版本与结构尺寸校验；仅 POD 与不透明指针跨边界 | ABI 不匹配时拒绝加载并报错 |
 | FR-LOGIC-02 | 生命周期：`create(host, entity)`、`destroy(instance)`、`update(instance, dt)`，可选 `onStart` | 场景加载后实例自动创建 |
 | FR-LOGIC-03 | 宿主 API：日志、读/写实体 Transform、查询按键/鼠标、播放/停止本实体音源 | 示例模块可旋转实体并响应按键 |
 | FR-LOGIC-04 | 构建加载：编辑器"Build & Reload Module"调用 CMake 目标构建，输出进 Console | 构建失败显示编译错误，不加载旧 DLL |
@@ -209,7 +209,7 @@ MVP 的定位是"能证明架构成立的最小闭环"，不是可发布产品�
 | NFR-03 | 1000 实体场景保存/加载 < 1 秒 | 日志计时 |
 | NFR-04 | 干净构建（8 核 CPU、Debug）< 10 分钟（含依赖首次编译）；增量构建 < 60 秒 | CI 计时 |
 | NFR-05 | 单次 Play/Stop 后无 GPU 对象、物理体、音频对象泄漏（Debug 计数归零） | Debug 泄漏断言 + 对象计数日志 |
-| NFR-06 | 无全局可变状态（日志单例除外）；公共头不泄漏平台/图形类型（SDL/D3D/Windows 类型不得出现）；第三方类型仅允许 glm、entt（仅 `ax/scene`）、spdlog 的 fmt 头（仅 `ax/core/Log.h`，M1 登记例外） | Code Review 检查清单 |
+| NFR-06 | 无全局可变状态（日志单例除外）；公共头不泄漏平台/图形类型（SDL/D3D/Windows 类型不得出现）；第三方类型仅允许 glm、entt（仅 `stringra/scene`）、spdlog 的 fmt 头（仅 `stringra/core/Log.h`，M1 登记例外） | Code Review 检查清单 |
 | NFR-07 | 所有"计划命令"在文档中可复制执行并已验证 | 验收时在干净目录复跑 |
 | NFR-08 | 任一模块可通过编译期宏禁用（物理/音频/渲染）用于无设备 CI | CI 构建变体构建成功 |
 | NFR-09 | 编辑器崩溃不得破坏已保存场景文件；保存采用临时文件+原子替换 | 断电/崩溃模拟（杀进程）后场景文件仍可解析 |

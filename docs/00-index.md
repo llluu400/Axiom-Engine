@@ -1,6 +1,6 @@
-# Axiom Engine 文档索引（M10）
+# Stringra 文档索引（M10）
 
-> 工作名称：**Axiom Engine**（命名空间 `ax`，主程序 `axiom_editor.exe` / `axiom_player.exe`）。
+> 工作名称：**弦界引擎 Stringra**（命名空间 `stringra`，主程序 `stringra_editor.exe` / `stringra_player.exe`）。
 > 该名称可随时更换，不影响架构；改动仅涉及命名空间、目标名与目录名。
 
 ## 1. 本仓库文档结构
@@ -29,7 +29,7 @@
 | M6 | 命令栈/撤销重做、Gizmo、Play-in-Editor | **代码已交付** | M5 退出标准全部通过 |
 | M7 | 物理/音频基础、C++ 逻辑模块热重载 | **代码已交付** | M6 退出标准全部通过 |
 | M8 | 示例项目、测试、文档、打包、Player、使用说明完整版 | **代码与文档已交付**（Linux 双配置通过；Windows 真机 AC-01/04–30 待验） | M7 退出标准全部通过 |
-| M9 | 网络层：ENet/INetTransport、握手/心跳/重连、权威 Transform 复制、Network 面板、AxiomServer | **代码与文档已交付**（Linux 网络用例 5/5；双机联机待 Windows 实测） | M8 退出标准通过 |
+| M9 | 网络层：ENet/INetTransport、握手/心跳/重连、权威 Transform 复制、Network 面板、StringraServer | **代码与文档已交付**（Linux 网络用例 5/5；双机联机待 Windows 实测） | M8 退出标准通过 |
 | M10 | 发布工程化：静态 CRT、portable zip、SHA256/licenses、符号包、Inno 安装器、tag CI | **代码与文档已交付**（Linux 交叉校验；Windows 干净机待验，G10 未关闭） | M9 退出标准通过 |
 | M11 | 体验与诊断包：启动器、设置、输入映射、热重载、崩溃转储/诊断包、更新提示 | **计划已登记，未启动** | G10 关闭（M10 干净机验收通过） |
 | M12 | 质量与工程化包：CI 矩阵、静态分析、基准、模糊测试、覆盖率、SBOM | **计划已登记，未启动** | M11 验收通过 |
@@ -71,7 +71,7 @@
 | D-07 | 逻辑模块 ABI：C ABI + POD 结构 + 版本/尺寸校验 | 建议默认 | 02 第 12 节 |
 | D-08 | Play-in-Editor：快照编辑器世界 → 生成运行时世界副本，停止时直接丢弃 | 建议默认 | 02 第 9 节 |
 | D-09 | 单线程主线程更新 + 渲染（MVP），预留任务系统接口但不实现 | 建议默认 | 02 第 3 节 |
-| D-10 | 引擎不依赖 ImGui：编辑器 UI 只在 `apps/editor` 与 `ax_editor_core` | 建议默认 | 02 第 9 节 |
+| D-10 | 引擎不依赖 ImGui：编辑器 UI 只在 `apps/editor` 与 `stringra_editor_core` | 建议默认 | 02 第 9 节 |
 
 ## 6. 变更记录
 
@@ -81,5 +81,5 @@
 | 2026-11-04 | v0.2 | 确认 D-01（SDL3）、D-02（entt + 自有场景层）、D-03（Jolt 3D）；M0 标记已确认 |
 | 2026-11-04 | v0.3 | M1 代码交付：工程骨架/核心库/数学/平台层/sandbox/测试/CI；Linux 可编译与运行校验通过，Windows 验收待执行 |
 | 2026-11-08 | v0.4 | M2–M8 代码与文档交付：渲染/场景/资源/编辑器/PIE/物理/音频/逻辑模块/Player/示例项目/打包；Linux 双配置 112/108 测试通过，Windows 真机验收待执行 |
-| 2026-11-14 | v0.5 | M9/M10 代码与文档交付：ENet 网络层/权威 Transform 复制/AxiomServer/Network 面板；静态 CRT/portable zip/SHA256/符号包/Inno 安装器/tag CI；Linux 双配置 117/113 通过（含 5 个网络用例），使用说明新增第 12/13 章与故障排查 |
+| 2026-11-14 | v0.5 | M9/M10 代码与文档交付：ENet 网络层/权威 Transform 复制/StringraServer/Network 面板；静态 CRT/portable zip/SHA256/符号包/Inno 安装器/tag CI；Linux 双配置 117/113 通过（含 5 个网络用例），使用说明新增第 12/13 章与故障排查 |
 | 2026-11-21 | v0.6 | 复核 M1–M10：Linux 双配置 117/113 通过；M10 干净 Windows 真机验收未完成，G10 未关闭。登记 M11–M19 路线图（`05-roadmap.md`），明确“一次一个里程碑、规格先确认、不自动进入下一阶段” |

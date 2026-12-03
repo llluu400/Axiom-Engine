@@ -1,14 +1,14 @@
-// AxiomServer（M9）：无窗口专用服务器。
+// StringraServer（M9）：无窗口专用服务器。
 // 用法：
-//   axiom_server [--scene scenes/main.axscene.json] [--port 7777]
+//   stringra_server [--scene scenes/main.sgrscene.json] [--port 7777]
 //                [--address 0.0.0.0] [--latency 0] [--loss 0]
 //                [--frames N] [--duration S] [--log-level level]
 
-#include "ax/core/Log.h"
-#include "ax/core/Path.h"
-#include "ax/net/NetworkRuntime.h"
-#include "ax/scene/Serialization.h"
-#include "ax/scene/World.h"
+#include "stringra/core/Log.h"
+#include "stringra/core/Path.h"
+#include "stringra/net/NetworkRuntime.h"
+#include "stringra/scene/Serialization.h"
+#include "stringra/scene/World.h"
 
 #include <atomic>
 #include <chrono>
@@ -27,21 +27,21 @@ std::atomic<bool> g_running{true};
 
 void HandleSignal(int /*signal*/) { g_running = false; }
 
-ax::LogLevel ParseLogLevel(std::string_view text, bool& ok) {
+stringra::LogLevel ParseLogLevel(std::string_view text, bool& ok) {
     ok = true;
-    if (text == "trace") return ax::LogLevel::Trace;
-    if (text == "debug") return ax::LogLevel::Debug;
-    if (text == "info")  return ax::LogLevel::Info;
-    if (text == "warn")  return ax::LogLevel::Warn;
-    if (text == "error") return ax::LogLevel::Error;
+    if (text == "trace") return stringra::LogLevel::Trace;
+    if (text == "debug") return stringra::LogLevel::Debug;
+    if (text == "info")  return stringra::LogLevel::Info;
+    if (text == "warn")  return stringra::LogLevel::Warn;
+    if (text == "error") return stringra::LogLevel::Error;
     ok = false;
-    return ax::LogLevel::Info;
+    return stringra::LogLevel::Info;
 }
 
 void PrintUsage() {
     std::printf(
-        "AxiomServer (M9)\n"
-        "Usage: axiom_server [--scene path/to/scene.axscene.json]\n"
+        "StringraServer (M9)\n"
+        "Usage: stringra_server [--scene path/to/scene.sgrscene.json]\n"
         "                    [--port 7777] [--address 0.0.0.0]\n"
         "                    [--latency MS] [--loss PERCENT]\n"
         "                    [--frames N] [--duration SECONDS]\n"
@@ -53,12 +53,12 @@ void PrintUsage() {
 int main(int argc, char** argv) {
     std::string  scenePath;
     std::string  address = "0.0.0.0";
-    std::uint16_t port = static_cast<std::uint16_t>(ax::net::kDefaultPort);
+    std::uint16_t port = static_cast<std::uint16_t>(stringra::net::kDefaultPort);
     std::uint32_t latencyMs = 0;
     float         lossPercent = 0.0f;
     int           maxFrames = 0;
     double        durationSeconds = 0.0;
-    ax::LogLevel  logLevel = ax::LogLevel::Info;
+    stringra::LogLevel  logLevel = stringra::LogLevel::Info;
     bool          portable = false;
 
     for (int i = 1; i < argc; ++i) {
@@ -107,62 +107,62 @@ int main(int argc, char** argv) {
     std::error_code fsError;
     const std::filesystem::path exePath = std::filesystem::absolute(argv[0], fsError);
     const std::string exeDir = exePath.parent_path().string();
-    std::string logDirectory = ax::JoinPath(exeDir.empty() ? "." : exeDir, "Logs");
+    std::string logDirectory = stringra::JoinPath(exeDir.empty() ? "." : exeDir, "Logs");
     if (!portable) {
 #if defined(_WIN32)
         if (const char* localAppData = std::getenv("LOCALAPPDATA");
             localAppData != nullptr && *localAppData != '\0') {
-            logDirectory = ax::JoinPath(ax::JoinPath(localAppData, "Axiom"), "Logs");
+            logDirectory = stringra::JoinPath(stringra::JoinPath(localAppData, "Stringra"), "Logs");
         }
 #else
         if (const char* xdg = std::getenv("XDG_CONFIG_HOME"); xdg != nullptr && *xdg != '\0') {
-            logDirectory = ax::JoinPath(ax::JoinPath(xdg, "axiom"), "Logs");
+            logDirectory = stringra::JoinPath(stringra::JoinPath(xdg, "stringra"), "Logs");
         } else if (const char* home = std::getenv("HOME");
                    home != nullptr && *home != '\0') {
-            logDirectory = ax::JoinPath(ax::JoinPath(home, ".config/axiom"), "Logs");
+            logDirectory = stringra::JoinPath(stringra::JoinPath(home, ".config/stringra"), "Logs");
         }
 #endif
     }
-    ax::LogConfig logConfig;
+    stringra::LogConfig logConfig;
     logConfig.level    = logLevel;
     logConfig.directory = logDirectory;
-    logConfig.baseName = "axiom_server";
+    logConfig.baseName = "stringra_server";
     logConfig.toFile   = true;
     logConfig.toStdout = true;
-    ax::Log::Initialize(logConfig);
+    stringra::Log::Initialize(logConfig);
 
     std::signal(SIGINT, HandleSignal);
     std::signal(SIGTERM, HandleSignal);
 
-    ax::scene::World world;
+    stringra::scene::World world;
     if (!scenePath.empty()) {
-        const auto result = ax::scene::LoadScene(world, scenePath);
+        const auto result = stringra::scene::LoadScene(world, scenePath);
         if (!result.ok()) {
-            AX_LOG_ERROR("server", "failed to load scene {}: {}", scenePath,
+            STRINGRA_LOG_ERROR("server", "failed to load scene {}: {}", scenePath,
                          result.error().message);
-            ax::Log::Shutdown();
+            stringra::Log::Shutdown();
             return 2;
         }
-        AX_LOG_INFO("server", "scene loaded: {} ({} entities)", scenePath, world.EntityCount());
+        STRINGRA_LOG_INFO("server", "scene loaded: {} ({} entities)", scenePath, world.EntityCount());
     } else {
-        AX_LOG_INFO("server", "no --scene given; starting with an empty world");
+        STRINGRA_LOG_INFO("server", "no --scene given; starting with an empty world");
     }
 
-    ax::net::NetworkConfig config;
+    stringra::net::NetworkConfig config;
     config.address    = address;
     config.port       = port;
     config.simulation.latencyMs  = latencyMs;
     config.simulation.packetLoss = lossPercent / 100.0f;
 
-    ax::net::NetworkRuntime runtime;
+    stringra::net::NetworkRuntime runtime;
     if (!runtime.StartServer(world, config)) {
-        AX_LOG_ERROR("server", "failed to start server on {}:{}: {}", address, port,
+        STRINGRA_LOG_ERROR("server", "failed to start server on {}:{}: {}", address, port,
                      runtime.LastError());
-        ax::Log::Shutdown();
+        stringra::Log::Shutdown();
         return 3;
     }
-    AX_LOG_INFO("server", "AxiomServer listening on {}:{} (protocol {})", address,
-                config.port, ax::net::kProtocolVersion);
+    STRINGRA_LOG_INFO("server", "StringraServer listening on {}:{} (protocol {})", address,
+                config.port, stringra::net::kProtocolVersion);
 
     using Clock = std::chrono::steady_clock;
     const auto startedAt = Clock::now();
@@ -182,8 +182,8 @@ int main(int argc, char** argv) {
 
         if (now - lastStatsAt >= std::chrono::seconds(1)) {
             lastStatsAt = now;
-            const ax::net::NetworkStatus status = runtime.Status();
-            AX_LOG_INFO("server",
+            const stringra::net::NetworkStatus status = runtime.Status();
+            STRINGRA_LOG_INFO("server",
                         "clients={} rtt={}ms loss={:.1f}% msg_out={} msg_in={} snapshots={}",
                         status.clientCount, status.rttMs, status.packetLossPercent,
                         status.messagesSent, status.messagesReceived, status.snapshotsSent);
@@ -191,9 +191,9 @@ int main(int argc, char** argv) {
         std::this_thread::sleep_for(std::chrono::milliseconds(16));
     }
 
-    AX_LOG_INFO("server", "shutting down after {} frames", frame);
+    STRINGRA_LOG_INFO("server", "shutting down after {} frames", frame);
     runtime.Stop();
-    ax::Log::Flush();
-    ax::Log::Shutdown();
+    stringra::Log::Flush();
+    stringra::Log::Shutdown();
     return 0;
 }

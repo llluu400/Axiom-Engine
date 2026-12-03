@@ -1,4 +1,4 @@
-#include "ax/platform/DynamicLibrary.h"
+#include "stringra/platform/DynamicLibrary.h"
 
 #include <SDL3/SDL.h>
 
@@ -18,7 +18,7 @@ void* ToOpaquePointer(SDL_FunctionPointer functionPointer) {
     return cast.object;
 }
 
-class SdlDynamicLibrary final : public ax::IDynamicLibrary {
+class SdlDynamicLibrary final : public stringra::IDynamicLibrary {
 public:
     SdlDynamicLibrary(SDL_SharedObject* handle, std::string path)
         : handle_(handle), path_(std::move(path)) {}
@@ -30,10 +30,10 @@ public:
         }
     }
 
-    [[nodiscard]] ax::Result<void*> FindSymbol(std::string_view name) override {
+    [[nodiscard]] stringra::Result<void*> FindSymbol(std::string_view name) override {
         const SDL_FunctionPointer symbol = SDL_LoadFunction(handle_, std::string(name).c_str());
         if (symbol == nullptr) {
-            return ax::MakeError(ax::ErrorCode::NotFound,
+            return stringra::MakeError(stringra::ErrorCode::NotFound,
                                  std::string("symbol not found: ") + std::string(name),
                                  path_);
         }
@@ -49,7 +49,7 @@ private:
 
 } // namespace
 
-namespace ax {
+namespace stringra {
 
 Result<std::unique_ptr<IDynamicLibrary>> LoadDynamicLibrary(const std::string& path) {
     if (path.empty()) {
@@ -67,4 +67,4 @@ Result<std::unique_ptr<IDynamicLibrary>> LoadDynamicLibrary(const std::string& p
     return library;
 }
 
-} // namespace ax
+} // namespace stringra

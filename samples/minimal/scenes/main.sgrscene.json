@@ -1,0 +1,168 @@
+{
+  "version": 1,
+  "entities": [
+    {
+      "uuid": "0x00000000000000a1",
+      "name": "Directional Light",
+      "components": {
+        "stringra::scene::TransformComponent": {
+          "position": [0.0, 3.0, 0.0],
+          "rotation": [1.0, 0.0, 0.0, 0.0],
+          "scale": [1.0, 1.0, 1.0]
+        },
+        "stringra::scene::DirectionalLightComponent": {
+          "direction": [-0.5, -1.0, 0.3],
+          "color": [1.0, 0.95, 0.85],
+          "intensity": 1.2
+        }
+      }
+    },
+    {
+      "uuid": "0x00000000000000a2",
+      "name": "Ground",
+      "components": {
+        "stringra::scene::TransformComponent": {
+          "position": [0.0, -0.01, 0.0],
+          "rotation": [1.0, 0.0, 0.0, 0.0],
+          "scale": [1.0, 1.0, 1.0]
+        },
+        "stringra::scene::MeshRendererComponent": {
+          "mesh": "0xb100000000000003",
+          "material": "0xb100000000000003"
+        },
+        "stringra::scene::RigidBodyComponent": {
+          "motion": 0,
+          "mass": 1.0,
+          "friction": 0.6,
+          "restitution": 0.0,
+          "useGravity": false
+        },
+        "stringra::scene::ColliderComponent": {
+          "shape": 0,
+          "halfExtents": [20.0, 0.5, 20.0],
+          "radius": 0.5,
+          "height": 1.0,
+          "offset": [0.0, -0.5, 0.0],
+          "isTrigger": false
+        }
+      }
+    },
+    {
+      "uuid": "0x00000000000000a3",
+      "name": "Cube",
+      "components": {
+        "stringra::scene::TransformComponent": {
+          "position": [-2.0, 2.0, 0.0],
+          "rotation": [1.0, 0.0, 0.0, 0.0],
+          "scale": [1.0, 1.0, 1.0]
+        },
+        "stringra::scene::MeshRendererComponent": {
+          "mesh": "0xb100000000000001",
+          "material": "0xb100000000000001"
+        },
+        "stringra::scene::RigidBodyComponent": {
+          "motion": 2,
+          "mass": 1.0,
+          "friction": 0.5,
+          "restitution": 0.0,
+          "useGravity": true
+        },
+        "stringra::scene::ColliderComponent": {
+          "shape": 0,
+          "halfExtents": [0.5, 0.5, 0.5],
+          "radius": 0.5,
+          "height": 1.0,
+          "offset": [0.0, 0.0, 0.0],
+          "isTrigger": false
+        }
+      }
+    },
+    {
+      "uuid": "0x00000000000000a4",
+      "name": "Sphere",
+      "components": {
+        "stringra::scene::TransformComponent": {
+          "position": [2.0, 1.6, 0.0],
+          "rotation": [1.0, 0.0, 0.0, 0.0],
+          "scale": [1.0, 1.0, 1.0]
+        },
+        "stringra::scene::MeshRendererComponent": {
+          "mesh": "0xb100000000000002",
+          "material": "0xb100000000000002"
+        },
+        "stringra::scene::RigidBodyComponent": {
+          "motion": 2,
+          "mass": 0.8,
+          "friction": 0.4,
+          "restitution": 0.35,
+          "useGravity": true
+        },
+        "stringra::scene::ColliderComponent": {
+          "shape": 1,
+          "halfExtents": [0.5, 0.5, 0.5],
+          "radius": 0.5,
+          "height": 1.0,
+          "offset": [0.0, 0.0, 0.0],
+          "isTrigger": false
+        }
+      }
+    },
+    {
+      "uuid": "0x00000000000000a5",
+      "name": "Point Light",
+      "components": {
+        "stringra::scene::TransformComponent": {
+          "position": [3.0, 2.5, 2.0],
+          "rotation": [1.0, 0.0, 0.0, 0.0],
+          "scale": [1.0, 1.0, 1.0]
+        },
+        "stringra::scene::PointLightComponent": {
+          "color": [1.0, 0.6, 0.3],
+          "intensity": 8.0,
+          "range": 15.0
+        }
+      }
+    },
+    {
+      "uuid": "0x00000000000000a6",
+      "name": "Main Camera",
+      "components": {
+        "stringra::scene::TransformComponent": {
+          "position": [0.0, 4.0, 10.0],
+          "rotation": [1.0, 0.0, 0.0, 0.0],
+          "scale": [1.0, 1.0, 1.0]
+        },
+        "stringra::scene::CameraComponent": {
+          "orthographic": false,
+          "fovYDeg": 45.0,
+          "orthoSize": 10.0,
+          "nearPlane": 0.1,
+          "farPlane": 1000.0
+        },
+        "stringra::scene::AudioListenerComponent": {
+          "enabled": true
+        }
+      }
+    },
+    {
+      "uuid": "0x00000000000000a7",
+      "name": "Logic Cube",
+      "components": {
+        "stringra::scene::TransformComponent": {
+          "position": [0.0, 1.5, -2.0],
+          "rotation": [1.0, 0.0, 0.0, 0.0],
+          "scale": [0.6, 0.6, 0.6]
+        },
+        "stringra::scene::MeshRendererComponent": {
+          "mesh": "0xb100000000000001",
+          "material": "0xb100000000000001"
+        },
+        "stringra::scene::LogicModuleComponent": {
+          "moduleName": "sample_game_module",
+          "propertiesJson": "{\"radius\": 1.5}",
+          "enabled": true
+        }
+      }
+    }
+  ]
+}

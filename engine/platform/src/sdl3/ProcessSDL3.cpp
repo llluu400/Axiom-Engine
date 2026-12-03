@@ -1,19 +1,19 @@
-#include "ax/platform/Process.h"
+#include "stringra/platform/Process.h"
 
 #include <array>
 #include <cstdio>
 #include <string>
 
 #if defined(_WIN32)
-#  define AX_POPEN _popen
-#  define AX_PCLOSE _pclose
+#  define STRINGRA_POPEN _popen
+#  define STRINGRA_PCLOSE _pclose
 #else
 #  include <sys/wait.h>
-#  define AX_POPEN popen
-#  define AX_PCLOSE pclose
+#  define STRINGRA_POPEN popen
+#  define STRINGRA_PCLOSE pclose
 #endif
 
-namespace ax {
+namespace stringra {
 
 Result<ProcessResult> RunProcessCapture(std::string_view command,
                                         std::string_view workingDirectory) {
@@ -32,7 +32,7 @@ Result<ProcessResult> RunProcessCapture(std::string_view command,
     shell += std::string(command);
     shell += " 2>&1";
 
-    FILE* pipe = AX_POPEN(shell.c_str(), "r");
+    FILE* pipe = STRINGRA_POPEN(shell.c_str(), "r");
     if (pipe == nullptr) {
         return Result<ProcessResult>(MakeError(ErrorCode::IoError, "failed to start process"));
     }
@@ -43,7 +43,7 @@ Result<ProcessResult> RunProcessCapture(std::string_view command,
         result.output += buffer.data();
     }
 
-    const int status = AX_PCLOSE(pipe);
+    const int status = STRINGRA_PCLOSE(pipe);
 #if defined(_WIN32)
     result.exitCode = status;
 #else
@@ -56,4 +56,4 @@ Result<ProcessResult> RunProcessCapture(std::string_view command,
     return result;
 }
 
-} // namespace ax
+} // namespace stringra

@@ -1,4 +1,4 @@
-# 引擎使用说明（Axiom Engine）
+# 引擎使用说明（弦界引擎 Stringra）
 
 > **当前状态：M9（网络层）与 M10（发布工程化）代码与文档已交付。**
 > 第 1–5、9–11 章按 M8 实现编写并已更新 M9/M10 差异；第 6–8 章为 M7 运行时说明；
@@ -127,10 +127,10 @@ powershell -ExecutionPolicy Bypass -File tools\build.ps1 -Preset windows-x64-deb
 产物：
 
 ```
-out/build/windows-x64-debug/bin/axiom_editor.exe   # 编辑器（M4 起）
-out/build/windows-x64-debug/bin/axiom_player.exe   # 独立 Player（M8）
+out/build/windows-x64-debug/bin/stringra_editor.exe   # 编辑器（M4 起）
+out/build/windows-x64-debug/bin/stringra_player.exe   # 独立 Player（M8）
 out/build/windows-x64-debug/bin/sandbox.exe        # 渲染验证宿主（M2）
-out/build/windows-x64-debug/bin/ax_tests_*.exe     # 单元/集成测试
+out/build/windows-x64-debug/bin/stringra_tests_*.exe     # 单元/集成测试
 ```
 
 ### 2.2 手动构建（Developer PowerShell）
@@ -154,7 +154,7 @@ powershell -ExecutionPolicy Bypass -File tools\test.ps1 -Preset windows-x64-debu
 ctest --preset windows-x64-debug --output-on-failure
 ```
 
-只跑某组：`-Filter ax_tests_math`（脚本参数）或 `ctest --preset ... -R ax_tests_math`。
+只跑某组：`-Filter stringra_tests_math`（脚本参数）或 `ctest --preset ... -R stringra_tests_math`。
 
 M9/M10 的测试规模：Linux 双配置交叉校验 `linux-plat` 117/117、`linux-m4` 113/113 个用例全部通过
 （含 core/math/scene/assets/render/physics/audio/logic/editor_core/PIE 稳定性，以及 M9 的协议序列化、
@@ -165,7 +165,7 @@ M9/M10 的测试规模：Linux 双配置交叉校验 `linux-plat` 117/117、`lin
 打开示例项目：
 
 ```powershell
-out\build\windows-x64-debug\bin\axiom_editor.exe --project samples\hello_scene\hello_scene.axproj
+out\build\windows-x64-debug\bin\stringra_editor.exe --project samples\hello_scene\hello_scene.sgrproj
 ```
 
 不指定 `--project` 时进入未命名内存项目（可 File → Open Project 再打开）。
@@ -173,13 +173,13 @@ out\build\windows-x64-debug\bin\axiom_editor.exe --project samples\hello_scene\h
 独立 Player（无编辑器 UI，加载项目直接运行）：
 
 ```powershell
-out\build\windows-x64-debug\bin\axiom_player.exe --project samples\hello_scene\hello_scene.axproj
+out\build\windows-x64-debug\bin\stringra_player.exe --project samples\hello_scene\hello_scene.sgrproj
 ```
 
 冒烟运行（200 帧后退出，退出码 0）：
 
 ```powershell
-out\build\windows-x64-debug\bin\axiom_player.exe --project samples\hello_scene\hello_scene.axproj --frames 200
+out\build\windows-x64-debug\bin\stringra_player.exe --project samples\hello_scene\hello_scene.sgrproj --frames 200
 ```
 
 sandbox 渲染验证宿主（M2 起）：
@@ -207,12 +207,12 @@ powershell -ExecutionPolicy Bypass -File tools\run-sandbox.ps1 -SandboxArgs "--f
 默认（M10 起）：
 
 ```
-%LOCALAPPDATA%\Axiom\Logs\editor-YYYYMMDD-HHMMSS.log
-%LOCALAPPDATA%\Axiom\Logs\player-YYYYMMDD-HHMMSS.log
-%LOCALAPPDATA%\Axiom\Logs\axiom_server-YYYYMMDD-HHMMSS.log
+%LOCALAPPDATA%\Stringra\Logs\editor-YYYYMMDD-HHMMSS.log
+%LOCALAPPDATA%\Stringra\Logs\player-YYYYMMDD-HHMMSS.log
+%LOCALAPPDATA%\Stringra\Logs\stringra_server-YYYYMMDD-HHMMSS.log
 ```
 
-`--portable` 时改为可执行文件旁 `AxiomData\Logs\`。单个文件上限 10 MB，最多保留 3 个。
+`--portable` 时改为可执行文件旁 `StringraData\Logs\`。单个文件上限 10 MB，最多保留 3 个。
 三个程序都同时输出到控制台与 VS 输出窗口（Windows 构建）。
 
 ### 2.6 常见构建错误【待 Windows 验证】
@@ -225,7 +225,7 @@ powershell -ExecutionPolicy Bypass -File tools\run-sandbox.ps1 -SandboxArgs "--f
 | vcpkg 下载/编译失败 | 网络、磁盘空间、端口版本 | 看配置输出末尾错误；重试；清理 `out\build\<preset>` |
 | CMake 版本低于 3.28 | 工具过旧 | 升级 CMake |
 | 首次配置很慢 | 正在编译 SDL3/spdlog/Catch2 | 等待；后续增量与缓存会快很多 |
-| 链接错误 `SDL_Init` 等未解析 | SDL3 目标未链接 | 确认 `cmake/PlatformWindows.cmake` 的 `ax_link_sdl3` 生效，重新配置 |
+| 链接错误 `SDL_Init` 等未解析 | SDL3 目标未链接 | 确认 `cmake/PlatformWindows.cmake` 的 `stringra_link_sdl3` 生效，重新配置 |
 | PowerShell 提示禁止运行脚本 | 执行策略 | 在命令前加 `-ExecutionPolicy Bypass` |
 
 ### 2.7 无平台构建（core/math 测试）
@@ -257,29 +257,29 @@ pwsh tools\package.ps1 -SkipBuild -Symbols -Installer
 1. 调用 `tools\build.ps1` 构建 Release（`-SkipBuild` 可跳过）；
 2. 用同一套 CMake/Ninja 预构建示例逻辑模块（`/MT`），产物暂存到
    `<project>/Library/Modules/<module>_packaged.dll`；
-3. `cmake --install` 安装到 `dist/axiom-mvp-<version>/`，并复制运行时 DLL；
+3. `cmake --install` 安装到 `dist/stringra-mvp-<version>/`，并复制运行时 DLL；
 4. 用 `dumpbin /dependents` 检查可执行文件，禁止依赖 `VCRUNTIME/MSVCP/ucrtbased/api-ms-win-crt`；
 5. 收集 `_deps`/vcpkg 的许可证到 `licenses/<name>/LICENSE.txt`；
-6. 压缩为 `dist/axiom-mvp-<version>-portable.zip`，生成 `dist/SHA256SUMS.txt`。
+6. 压缩为 `dist/stringra-mvp-<version>-portable.zip`，生成 `dist/SHA256SUMS.txt`。
 
 包内布局：
 
 ```
-axiom-mvp-0.1.0/
-  axiom_editor.exe  axiom_player.exe  axiom_server.exe  axiom.png
+stringra-mvp-0.1.0/
+  stringra_editor.exe  stringra_player.exe  stringra_server.exe  stringra.png
   README.md  THIRD_PARTY_NOTICES.md  ENGINE_MANUAL.md
   licenses/
   samples/hello_scene/     # 含 Library/Modules 预构建模块
   samples/minimal/
 ```
 
-解压到未安装 Visual Studio / CMake / vcpkg 的机器后，直接双击 `axiom_editor.exe`
-或运行 `axiom_player.exe --project samples\hello_scene\hello_scene.axproj` 即可。
+解压到未安装 Visual Studio / CMake / vcpkg 的机器后，直接双击 `stringra_editor.exe`
+或运行 `stringra_player.exe --project samples\hello_scene\hello_scene.sgrproj` 即可。
 完整发布流程、数据目录与干净机验证见第 13 章。
 
 ### 2.9 独立 Player（M8 / AC-01）
 
-`axiom_player.exe` 不依赖 ImGui：加载 `.axproj` 与场景后，启动运行时世界
+`stringra_player.exe` 不依赖 ImGui：加载 `.sgrproj` 与场景后，启动运行时世界
 （物理 / 音频 / 逻辑）并直接渲染到交换链。与编辑器共用 `PieController`、
 `GpuResourceCache` 与 `SubmitSceneDraws`，因此同一场景在 Play 与 Player 中表现一致。
 
@@ -298,7 +298,7 @@ Player 每秒与退出时向日志写一行 `stat`：
 
 ```powershell
 # 500 实体、约 101 万三角面、1 平行光 + 4 点光，运行 5 秒
-out\build\windows-x64-release\bin\axiom_player.exe --project tests\fixtures\perf.axproj --duration 5
+out\build\windows-x64-release\bin\stringra_player.exe --project tests\fixtures\perf.sgrproj --duration 5
 ```
 
 判定（读数取日志 `stat` 行与状态栏）：
@@ -307,11 +307,11 @@ out\build\windows-x64-release\bin\axiom_player.exe --project tests\fixtures\perf
 - 55–60 FPS → 记为 P2，写入已知限制；
 - < 55 FPS → P1，阻断。
 
-编辑器内等效做法：打开 `tests\fixtures\perf.axproj`，视口固定 1280×720，
+编辑器内等效做法：打开 `tests\fixtures\perf.sgrproj`，视口固定 1280×720，
 按 `Ctrl+Shift+F`（或 View → Write Stats）把当前帧统计写入日志。
 
-稳定性（AC-30）：用 `tests\fixtures\perf.axproj` 的 `perf_1000` 场景
-（`--scene scenes\perf_1000.axscene.json`）连续运行/反复 Play-Stop 10 分钟，
+稳定性（AC-30）：用 `tests\fixtures\perf.sgrproj` 的 `perf_1000` 场景
+（`--scene scenes\perf_1000.sgrscene.json`）连续运行/反复 Play-Stop 10 分钟，
 无崩溃、无卡死；内存增量仅供参考。
 
 ---
@@ -321,13 +321,13 @@ out\build\windows-x64-release\bin\axiom_player.exe --project tests\fixtures\perf
 ### 3.1 启动与布局
 
 ```powershell
-out\build\windows-x64-debug\bin\axiom_editor.exe --project samples\hello_scene\hello_scene.axproj
+out\build\windows-x64-debug\bin\stringra_editor.exe --project samples\hello_scene\hello_scene.sgrproj
 ```
 
 - 默认 Docking 布局：Hierarchy / Inspector / Viewport / Asset Browser / Console / Stats；
 - 拖动停靠、关闭面板后可用 View → Reset Layout 恢复；
-- 布局持久化：`%LOCALAPPDATA%\Axiom\editor_layout.ini`（可用 `AX_EDITOR_INI` 覆盖）；
-- 未指定项目时以未命名内存项目启动，File → Open Project 选择 `.axproj`。
+- 布局持久化：`%LOCALAPPDATA%\Stringra\editor_layout.ini`（可用 `STRINGRA_EDITOR_INI` 覆盖）；
+- 未指定项目时以未命名内存项目启动，File → Open Project 选择 `.sgrproj`。
 
 ### 3.2 视口操作
 
@@ -364,7 +364,7 @@ out\build\windows-x64-debug\bin\axiom_editor.exe --project samples\hello_scene\h
 ### 3.6 示例项目 hello_scene（AC-21）
 
 ```powershell
-out\build\windows-x64-debug\bin\axiom_editor.exe --project samples\hello_scene\hello_scene.axproj
+out\build\windows-x64-debug\bin\stringra_editor.exe --project samples\hello_scene\hello_scene.sgrproj
 ```
 
 打开后按 F5（Play）可看到：
@@ -387,7 +387,7 @@ out\build\windows-x64-debug\bin\axiom_editor.exe --project samples\hello_scene\h
 | 快捷键 | 操作 |
 |---|---|
 | Ctrl+N | 新建场景（当前场景有修改时先提示保存） |
-| Ctrl+O | 打开场景（`.axscene.json`，路径相对项目根） |
+| Ctrl+O | 打开场景（`.sgrscene.json`，路径相对项目根） |
 | Ctrl+S | 保存当前场景 |
 | Ctrl+Shift+S | 另存为 |
 
@@ -421,7 +421,7 @@ out\build\windows-x64-debug\bin\axiom_editor.exe --project samples\hello_scene\h
 |---|---|---|
 | 纹理 | `.png` `.jpg` `.jpeg` `.tga` | `texture.stb`（sRGB 可配置，默认不开 mip） |
 | 网格 | `.obj` `.gltf` `.glb` | `mesh.assimp` |
-| 材质 | `.axmat`（JSON） | `material.axmat` |
+| 材质 | `.sgrmat`（JSON） | `material.sgrmat` |
 | 音频 | `.wav` | `audio.wav`（miniaudio 解码） |
 
 内置资源（Cube/Sphere/Plane、检查器调色板材质）由固定 UUID 提供，不落盘。
@@ -451,14 +451,14 @@ out\build\windows-x64-debug\bin\axiom_editor.exe --project samples\hello_scene\h
 
 ### 6.1 ABI 约束
 
-- 模块只包含 `engine/logic/include/ax/logic/ModuleApi.h`，跨边界类型仅限 C POD（`AxVec3`/`AxTransform`/`AxHostApi`/`AxModuleDesc`）。
+- 模块只包含 `engine/logic/include/stringra/logic/ModuleApi.h`，跨边界类型仅限 C POD（`StringraVec3`/`StringraTransform`/`StringraHostApi`/`StringraModuleDesc`）。
 - 必须导出唯一入口：
 
 ```cpp
-extern "C" AX_MODULE_EXPORT const AxModuleDesc* AxGetModuleDesc();
+extern "C" STRINGRA_MODULE_EXPORT const StringraModuleDesc* StringraGetModuleDesc();
 ```
 
-- 宿主校验 `abiVersion == AX_MODULE_ABI_VERSION`、`structSize == sizeof(AxModuleDesc)`、`name` 非空、`createInstance/destroyInstance/updateInstance` 非空；任一失败拒绝加载并保留旧模块。
+- 宿主校验 `abiVersion == STRINGRA_MODULE_ABI_VERSION`、`structSize == sizeof(StringraModuleDesc)`、`name` 非空、`createInstance/destroyInstance/updateInstance` 非空；任一失败拒绝加载并保留旧模块。
 - `updateInstance` 抛出的异常不得跨越 ABI；宿主在 create/update 边界捕获异常并记录 Console（模块内仍应自行 try/catch）。
 - 字符串参数（`propertiesJson`）只在调用期间有效，模块需自行拷贝。
 
@@ -493,7 +493,7 @@ cmake --build "<project>/Library/ModuleBuild/sample_game_module" --config Releas
 - Play 中重载立即生效；未运行时仅完成构建，下次 Play 加载。
 - Console 可见行：`module 'x' loaded from ...` / `reloaded from ...` / `reload module 'x' failed: ...`。
 
-### 6.4 宿主服务（AxHostApi）
+### 6.4 宿主服务（StringraHostApi）
 
 `log`、`getTransform/setTransform`、`isKeyDown`、`playAudio/stopAudio`、`spawnEntity/destroyEntity`、`getDeltaTime`。实体以 UUID（`uint64_t`）传递；无效实体返回 0/-1。
 
@@ -588,7 +588,7 @@ Play 菜单勾选 **Physics Debug Draw**（或 Viewport 工具条 `Phys`），�
 
 - 编辑器使用真实默认设备；创建失败时记录 `PIE audio unavailable: ...` 并继续运行（无声音）。
 - 单元测试使用 `AudioSystem::Desc::nullDevice = true` 的 `ma_engine_config.noDevice` 引擎，可验证播放状态与边界而不需要声卡。
-- `AX_AUDIO_NULL` 环境变量尚未接入（见 11.1）。
+- `STRINGRA_AUDIO_NULL` 环境变量尚未接入（见 11.1）。
 
 ### 8.5 已知限制
 
@@ -621,13 +621,13 @@ engine/net/               M9 网络：INetTransport/ENetTransport/协议/Network
 engine/editor_core/       无 ImGui 核心：Project/PIE/命令栈/Gizmo/GPU 缓存/场景提交
 apps/editor/              编辑器（ImGui + Docking，含 Network 面板）
 apps/player/              独立 Player（M8，AC-01；M9 支持 --net-host/--net-connect）
-apps/server/              AxiomServer 无窗口专用服务器（M9）
+apps/server/              StringraServer 无窗口专用服务器（M9）
 apps/sandbox/             渲染验证宿主
 samples/hello_scene/      示例项目（AC-21）
 samples/minimal/          最小示例项目（含示例逻辑模块）
 tests/unit/               Catch2 单元/集成测试
 tests/fixtures/           性能 fixture（perf_500 / perf_1000）
-assets/icon/              应用图标与版本资源（axiom.ico/.rc/.png，M10）
+assets/icon/              应用图标与版本资源（stringra.ico/.rc/.png，M10）
 licenses/                 第三方许可证说明（打包时填充原文）
 docs/                     需求/架构/依赖/验收/使用说明
 tools/                    bootstrap/build/test/package 等脚本
@@ -645,22 +645,22 @@ out/                      构建产物（gitignore）
 | `out/build/<preset>/lib/` | 静态库 | 否 |
 | `out/build/<preset>/_deps/` | FetchContent 源码与构建 | 否 |
 | `vcpkg-configuration.json` | 依赖 baseline | 是（首次 bootstrap 后） |
-| `%LOCALAPPDATA%\Axiom\Logs\*.log` | 运行日志（editor/player/server；`--portable` 时在 exe 旁 `AxiomData/Logs`） | 否 |
+| `%LOCALAPPDATA%\Stringra\Logs\*.log` | 运行日志（editor/player/server；`--portable` 时在 exe 旁 `StringraData/Logs`） | 否 |
 | `<project>/Library/` | 编辑器/Player 的模块与构建缓存 | 否 |
-| `dist/axiom-mvp-<ver>/`、`-portable.zip`、`SHA256SUMS.txt` | 打包产物 | 否 |
+| `dist/stringra-mvp-<ver>/`、`-portable.zip`、`SHA256SUMS.txt` | 打包产物 | 否 |
 
 ### 9.3 项目与场景文件
 
-`<name>.axproj`（JSON）：
+`<name>.sgrproj`（JSON）：
 
 ```json
-{ "version": 1, "name": "Axiom Hello Scene", "defaultScene": "scenes/main.axscene.json" }
+{ "version": 1, "name": "Stringra Hello Scene", "defaultScene": "scenes/main.sgrscene.json" }
 ```
 
 - `defaultScene` 相对项目根；Player 未传 `--scene` 时使用它；
-- 旧名 `.axproject.json` 仍可被 `Project::Load` 打开（不校验扩展名）。
+- 旧名 `.sgrproject.json` 仍可被 `Project::Load` 打开（不校验扩展名）。
 
-`.axscene.json`：`schemaVersion` + `entities[]`（`uuid`、`name`、`parent`、`components{}`）；
+`.sgrscene.json`：`schemaVersion` + `entities[]`（`uuid`、`name`、`parent`、`components{}`）；
 资产引用一律存 AssetId（十六进制 uint64），不存路径。
 
 `<source>.<ext>.meta`：`id`、`type`、importer、`settings`、`sourceHash`。规则见第 5.2 节。
@@ -703,7 +703,7 @@ out/                      构建产物（gitignore）
 | `configure error` | 本机无 `cmake`/`ninja`，或源码路径含非法字符 | 确认二者在 PATH；缩短路径 |
 | `compile error` | 模块源码编译失败 | 展开 Console 中的 CMake 输出修正代码 |
 | `library not found` | 生成器输出目录与预期文件名不符 | 检查 `Library/ModuleBuild/` 产物；确认平台文件名 |
-| `reload module 'x' failed` | 新库 ABI/入口校验失败（旧库仍生效） | 确认 `AxGetModuleDesc`、ABI 版本与结构尺寸 |
+| `reload module 'x' failed` | 新库 ABI/入口校验失败（旧库仍生效） | 确认 `StringraGetModuleDesc`、ABI 版本与结构尺寸 |
 | 重载成功但行为未变化 | 修改的是旧库副本或未重新构建 | 重新执行 Build & Reload；核对 `Library/Modules` 时间戳 |
 | 断点不命中 | 调试器附加的是旧 DLL/未加载符号 | 用 ReleaseWithDebInfo/Debug 构建模块，并在加载后附加 |
 
@@ -737,32 +737,32 @@ out/                      构建产物（gitignore）
 1. 先看 Stats：`Draw Calls` / `Triangles` / `Entities` 与 PIE 运行时计数；
 2. 关闭 View → Physics Debug Draw（调试线是额外的逐帧几何）；
 3. 降低窗口尺寸（视口像素数直接影响填充率）；
-4. 用 Player 复测排除编辑器 UI 开销：`axiom_player --project ... --duration 5`，看日志 `stat` 行；
-5. 对比 `perf.axproj` 基线（第 2.10 节）；若明显偏低，优先检查是否误用 WARP（日志 `warp=true`）。
+4. 用 Player 复测排除编辑器 UI 开销：`stringra_player --project ... --duration 5`，看日志 `stat` 行；
+5. 对比 `perf.sgrproj` 基线（第 2.10 节）；若明显偏低，优先检查是否误用 WARP（日志 `warp=true`）。
 
 ### 10.8 网络（M9）
 
 | 现象 | 可能原因 | 处理 |
 |---|---|---|
-| 客户端一直 `Connecting`/`Handshaking` | 服务端未启动、地址/端口错误 | 确认服务端日志 `AxiomServer listening on ...`；核对 IP 与端口（默认 7777） |
+| 客户端一直 `Connecting`/`Handshaking` | 服务端未启动、地址/端口错误 | 确认服务端日志 `StringraServer listening on ...`；核对 IP 与端口（默认 7777） |
 | `Reject: protocol mismatch` | 客户端与服务端可执行文件版本不同 | 用同一发布包/同一次构建的 editor、player、server；协议版本见 Network 面板 |
 | 连接立即断开并循环重连 | 服务端主动踢出、超时（默认 4 s）或端口被占用 | 看服务端 `Last error`；`netstat -ano \| findstr :7777` 查占用 |
-| 局域网内无法连接 | Windows 防火墙拦截 | 首次监听时允许“专用网络”；或手动放行 `axiom_server.exe`/TCP+UDP 7777 |
+| 局域网内无法连接 | Windows 防火墙拦截 | 首次监听时允许“专用网络”；或手动放行 `stringra_server.exe`/TCP+UDP 7777 |
 | 实体不同步 | 服务端场景未加载、实体无 Transform、或客户端尚未完成握手 | 服务端加 `--scene`；Network 面板确认 `Connected` 且快照计数增长 |
 | 自定义消息收不到 | `entity` UUID 不匹配，或缓冲区不足 | 收发双方使用同一实体 UUID；`netReceive` 返回所需字节数时不弹出消息，扩容后重试 |
 | 延迟/丢包模拟无效 | 只在一端设置了模拟 | 延迟/丢包按进程配置；在客户端或服务端面板/参数上分别设置 |
-| 日志位置 | 默认 `%LOCALAPPDATA%\Axiom\Logs` | `--portable` 时在可执行文件旁 `AxiomData/Logs` |
+| 日志位置 | 默认 `%LOCALAPPDATA%\Stringra\Logs` | `--portable` 时在可执行文件旁 `StringraData/Logs` |
 
 ### 10.9 发布与安装（M10）
 
 | 现象 | 可能原因 | 处理 |
 |---|---|---|
-| 双击提示缺少 `MSVCP140.dll`/`VCRUNTIME140.dll` | 误用了 Debug 包或非静态 CRT 构建 | 使用 `windows-x64-release` + `AX_STATIC_CRT=ON` + `x64-windows-static` 重新打包；`package.ps1` 会做 dumpbin 检查 |
+| 双击提示缺少 `MSVCP140.dll`/`VCRUNTIME140.dll` | 误用了 Debug 包或非静态 CRT 构建 | 使用 `windows-x64-release` + `STRINGRA_STATIC_CRT=ON` + `x64-windows-static` 重新打包；`package.ps1` 会做 dumpbin 检查 |
 | 提示 `0xc000007b`（无法启动） | 混入了 32 位 DLL | 清空安装目录后重新解压；确认只使用 x64 包 |
 | 缺少 `SDL3.dll` 等第三方 DLL | 非静态 triplet 构建 | Release 包应由 `x64-windows-static` 生成；若仍提示，把 `out/build/<preset>/bin` 中的 DLL 复制到安装目录 |
 | 示例项目打不开 | 解压不完整或被杀毒软件拦截 | 校验 `SHA256SUMS.txt`；重新解压；将安装目录加入杀毒白名单 |
-| 配置/布局无法保存 | `%LOCALAPPDATA%\Axiom` 无写权限 | 改用 `--portable`（写入 exe 旁 `AxiomData/`），或修复目录权限 |
-| 卸载后仍有数据 | `%LOCALAPPDATA%\Axiom` 按设计保留 | 手动删除该目录即可完全清理；安装目录内无残留 |
+| 配置/布局无法保存 | `%LOCALAPPDATA%\Stringra` 无写权限 | 改用 `--portable`（写入 exe 旁 `StringraData/`），或修复目录权限 |
+| 卸载后仍有数据 | `%LOCALAPPDATA%\Stringra` 按设计保留 | 手动删除该目录即可完全清理；安装目录内无残留 |
 | 安装包无法生成 | 未安装 Inno Setup 6 | 安装 Inno Setup 6 后重试，或去掉 `-Installer` 只产出 portable zip |
 
 ---
@@ -779,7 +779,7 @@ out/                      构建产物（gitignore）
 - **M6 PIE 隔离**：运行时世界与编辑世界完全分离；Play 中的修改不会回写已保存场景。
 - **M7 逻辑模块**：跨边界只允许 C POD；无状态序列化，热重载会重建实例并丢失实例内状态；`Build & Reload Module` 当前固定构建项目内 `modules/*` 中的示例模块。
 - **M7 物理**：无角色/关节/凸包/碰撞层与接触事件；确定性仅限相同构建。
-- **M7 音频**：无混响/滤波/事件；单监听者；`AX_AUDIO_NULL` 环境变量未实现（Player 可用 `--null-audio`，测试用 `nullDevice`）。
+- **M7 音频**：无混响/滤波/事件；单监听者；`STRINGRA_AUDIO_NULL` 环境变量未实现（Player 可用 `--null-audio`，测试用 `nullDevice`）。
 - **M8 Player**：无内嵌资源包（直接读项目目录）、无分辨率/画质菜单、不支持运行时切换场景；窗口尺寸变化不重建交换链。
 - **M9 网络**：仅权威服务器 Transform 复制；无客户端预测/回滚、无组件/场景结构复制、无 NAT 穿透、无加密（TLS）、无反作弊、无 MMO 分区分服；默认最多 8 个客户端；物理不承诺跨平台确定性。
 - **M9 传输**：MVP 固定 ENet；`INetTransport` 已抽象，替换 GameNetworkingSockets 需自行实现该接口并重新编译。
@@ -805,11 +805,11 @@ M9 为引擎增加客户端-服务器网络能力。MVP 使用 **ENet 1.3.18**�
 
 | 层 | 位置 | 职责 |
 |---|---|---|
-| `INetTransport` | `engine/net/include/ax/net/NetTransport.h` | 监听/连接/收发/轮询/统计/模拟延迟丢包的传输接口 |
+| `INetTransport` | `engine/net/include/stringra/net/NetTransport.h` | 监听/连接/收发/轮询/统计/模拟延迟丢包的传输接口 |
 | `ENetTransport` | `engine/net/src/ENetTransport.cpp` | ENet 默认实现；可靠/不可靠通道、延迟队列、丢包模拟、RTT |
-| 协议与序列化 | `engine/net/include/ax/net/NetProtocol.h`、`NetSerializer.h` | 消息 ID、握手/心跳/快照结构、小端 `NetWriter/NetReader` |
-| `NetworkRuntime` | `engine/net/include/ax/net/NetworkRuntime.h` | 握手/版本校验/心跳/超时/重连、权威 Transform 复制、自定义消息队列 |
-| 专用服务器 | `apps/server`（`axiom_server.exe`） | 无窗口/无渲染，加载场景并作为权威服务器 |
+| 协议与序列化 | `engine/net/include/stringra/net/NetProtocol.h`、`NetSerializer.h` | 消息 ID、握手/心跳/快照结构、小端 `NetWriter/NetReader` |
+| `NetworkRuntime` | `engine/net/include/stringra/net/NetworkRuntime.h` | 握手/版本校验/心跳/超时/重连、权威 Transform 复制、自定义消息队列 |
+| 专用服务器 | `apps/server`（`stringra_server.exe`） | 无窗口/无渲染，加载场景并作为权威服务器 |
 
 协议约定：
 
@@ -826,13 +826,13 @@ M9 为引擎增加客户端-服务器网络能力。MVP 使用 **ENet 1.3.18**�
 
 ```powershell
 # 终端 A：专用权威服务器（加载示例场景）
-out\build\windows-x64-release\bin\axiom_server.exe --scene samples\hello_scene\scenes\main.axscene.json --port 7777
+out\build\windows-x64-release\bin\stringra_server.exe --scene samples\hello_scene\scenes\main.sgrscene.json --port 7777
 
 # 终端 B / C：两个 Player 客户端（窗口）
-out\build\windows-x64-release\bin\axiom_player.exe --project samples\hello_scene\hello_scene.axproj --net-connect 127.0.0.1:7777
+out\build\windows-x64-release\bin\stringra_player.exe --project samples\hello_scene\hello_scene.sgrproj --net-connect 127.0.0.1:7777
 
 # 单进程自测：Player 自己作为服务端（再用另一个 Player --net-connect 加入）
-out\build\windows-x64-release\bin\axiom_player.exe --project samples\hello_scene\hello_scene.axproj --net-host 7777
+out\build\windows-x64-release\bin\stringra_player.exe --project samples\hello_scene\hello_scene.sgrproj --net-host 7777
 ```
 
 服务端的 Transform 是权威数据；客户端可打开同一项目（本地场景用于补全未复制的组件），
@@ -847,11 +847,11 @@ out\build\windows-x64-release\bin\axiom_player.exe --project samples\hello_scene
 > 编辑器要求 PIE 处于活动状态才能 Host/Join；未 Play 时按钮会提示
 > `Start Play (PIE) before hosting/joining`。
 
-### 12.3 AxiomServer 命令行
+### 12.3 StringraServer 命令行
 
 | 参数 | 默认 | 说明 |
 |---|---|---|
-| `--scene <path>` | 空 | 加载 `.axscene.json`；空则空世界 |
+| `--scene <path>` | 空 | 加载 `.sgrscene.json`；空则空世界 |
 | `--port <N>` | 7777 | 监听端口 |
 | `--address <addr>` | `0.0.0.0` | 监听地址（局域网联机用 `0.0.0.0`） |
 | `--latency <ms>` | 0 | 应用层单向延迟模拟 |
@@ -859,7 +859,7 @@ out\build\windows-x64-release\bin\axiom_player.exe --project samples\hello_scene
 | `--frames <N>` | 0 | 运行 N 帧后退出（冒烟） |
 | `--duration <秒>` | 0 | 运行 N 秒后退出 |
 | `--log-level <level>` | `info` | trace/debug/info/warn/error |
-| `--portable` | 关 | 日志写入 exe 旁 `Logs/`，否则 `%LOCALAPPDATA%\Axiom\Logs` |
+| `--portable` | 关 | 日志写入 exe 旁 `Logs/`，否则 `%LOCALAPPDATA%\Stringra\Logs` |
 | `--help` | — | 用法 |
 
 服务器每秒输出一行统计：
@@ -962,9 +962,9 @@ ctest --test-dir out\build\windows-x64-release -R "Net:" --output-on-failure
 
 发布包必须满足“下载即用”：不依赖 Visual Studio、CMake、vcpkg、Git、VC++ Redistributable。
 
-- 预设 `windows-x64-release`：`VCPKG_TARGET_TRIPLET=x64-windows-static` + `AX_STATIC_CRT=ON`；
+- 预设 `windows-x64-release`：`VCPKG_TARGET_TRIPLET=x64-windows-static` + `STRINGRA_STATIC_CRT=ON`；
 - MSVC 运行库静态链接（`/MT`），第三方库尽量使用 vcpkg 静态 triplet；
-- 着色器以 `EmbeddedShaders.h` 内置，图标/版本信息资源（`assets/icon/axiom.rc`）编入 exe；
+- 着色器以 `EmbeddedShaders.h` 内置，图标/版本信息资源（`assets/icon/stringra.rc`）编入 exe；
 - Debug 预设仍为 `/MDd` + `x64-windows-static-md`，**不得用于发布**。
 
 ```powershell
@@ -985,9 +985,9 @@ pwsh tools\package.ps1 -SkipBuild -Symbols -Installer
 
 | 产物 | 说明 |
 |---|---|
-| `dist/axiom-mvp-<ver>-portable.zip` | **主产物**：解压即用 |
-| `dist/axiom-mvp-<ver>-symbols.zip` | 可选：编辑器/Player/Server/示例模块 PDB |
-| `dist/axiom-mvp-<ver>-setup.exe` | 可选：Inno Setup 安装器 |
+| `dist/stringra-mvp-<ver>-portable.zip` | **主产物**：解压即用 |
+| `dist/stringra-mvp-<ver>-symbols.zip` | 可选：编辑器/Player/Server/示例模块 PDB |
+| `dist/stringra-mvp-<ver>-setup.exe` | 可选：Inno Setup 安装器 |
 | `dist/SHA256SUMS.txt` | 上述产物的 SHA256 |
 | `licenses/` | 第三方许可证原文（随包分发） |
 
@@ -999,26 +999,26 @@ pwsh tools\package.ps1 -SkipBuild -Symbols -Installer
 
 | 模式 | 配置/布局/日志/最近项目 |
 |---|---|
-| 默认 | `%LOCALAPPDATA%\Axiom`（日志在其 `Logs/`） |
-| `--portable` | 可执行文件旁 `AxiomData/`（日志在其 `Logs/`） |
+| 默认 | `%LOCALAPPDATA%\Stringra`（日志在其 `Logs/`） |
+| `--portable` | 可执行文件旁 `StringraData/`（日志在其 `Logs/`） |
 
-- `--portable` 可同时用于 `axiom_editor.exe`、`axiom_player.exe`、`axiom_server.exe`；
-- 环境变量 `AX_EDITOR_CONFIG_DIR` 可覆盖配置目录，`AX_EDITOR_INI` 可单独覆盖布局文件；
-- 卸载器只删除安装目录；`%LOCALAPPDATA%\Axiom` 按设计保留，手动删除即完全清理；
-- 安装目录内的 `AxiomData/` 与 `Logs/` 会由卸载器清理（若曾使用 portable 模式）。
+- `--portable` 可同时用于 `stringra_editor.exe`、`stringra_player.exe`、`stringra_server.exe`；
+- 环境变量 `STRINGRA_EDITOR_CONFIG_DIR` 可覆盖配置目录，`STRINGRA_EDITOR_INI` 可单独覆盖布局文件；
+- 卸载器只删除安装目录；`%LOCALAPPDATA%\Stringra` 按设计保留，手动删除即完全清理；
+- 安装目录内的 `StringraData/` 与 `Logs/` 会由卸载器清理（若曾使用 portable 模式）。
 
 ### 13.4 干净机验收步骤
 
 在一台未安装 VS/CMake/vcpkg/Git/VC++ Redistributable 的 Windows 10 22H2 或 Windows 11 x64 上：
 
-1. 复制 `axiom-mvp-<ver>-portable.zip`，用 `certutil -hashfile <zip> SHA256`
+1. 复制 `stringra-mvp-<ver>-portable.zip`，用 `certutil -hashfile <zip> SHA256`
    与 `SHA256SUMS.txt` 比对；
-2. 解压到任意目录，双击 `axiom_editor.exe`：应直接出现窗口，无缺失 DLL/VC runtime 弹窗；
-3. File → Open Project 打开 `samples\hello_scene\hello_scene.axproj`，Play 运行；
-4. 运行 `axiom_player.exe --project samples\hello_scene\hello_scene.axproj --frames 200`
-   与 `axiom_server.exe --scene samples\hello_scene\scenes\main.axscene.json --frames 60`；
-5. 确认 `%LOCALAPPDATA%\Axiom` 生成；再用 `--portable` 启动，确认写入 exe 旁 `AxiomData/`；
-6. 若生成安装器，执行安装 → 启动 → 卸载：安装目录被删除，`%LOCALAPPDATA%\Axiom` 保留；
+2. 解压到任意目录，双击 `stringra_editor.exe`：应直接出现窗口，无缺失 DLL/VC runtime 弹窗；
+3. File → Open Project 打开 `samples\hello_scene\hello_scene.sgrproj`，Play 运行；
+4. 运行 `stringra_player.exe --project samples\hello_scene\hello_scene.sgrproj --frames 200`
+   与 `stringra_server.exe --scene samples\hello_scene\scenes\main.sgrscene.json --frames 60`；
+5. 确认 `%LOCALAPPDATA%\Stringra` 生成；再用 `--portable` 启动，确认写入 exe 旁 `StringraData/`；
+6. 若生成安装器，执行安装 → 启动 → 卸载：安装目录被删除，`%LOCALAPPDATA%\Stringra` 保留；
 7. 记录构建预设、commit、Windows 版本、截图与日志，回填 `docs/04-acceptance.md`。
 
 ### 13.5 发布前检查清单
@@ -1052,20 +1052,20 @@ pwsh tools\package.ps1 -SkipBuild -Symbols -Installer
 
 ## 附录 B：命令行参数（M10 实际）
 
-`axiom_editor.exe`：
+`stringra_editor.exe`：
 
 | 参数 | 默认 | 说明 |
 |---|---|---|
-| `--project <path>` | 空 | 打开 `.axproj`/`.axproject.json`；空则未命名项目 |
+| `--project <path>` | 空 | 打开 `.sgrproj`/`.sgrproject.json`；空则未命名项目 |
 | `--scene <path>` | 项目 defaultScene | 场景覆盖（相对项目根或绝对） |
 | `--frames <N>` | 0 | 自动退出帧数（冒烟/CI） |
 | `--log-level <level>` | `info` | trace/debug/info/warn/error |
 | `--warp` | 关 | 强制 WARP 软件光栅（无独显/CI） |
 | `--no-debug-layer` | — | 关闭 D3D11 调试层 |
-| `--portable` | 关 | 配置/布局/日志写入 exe 旁 `AxiomData/` |
+| `--portable` | 关 | 配置/布局/日志写入 exe 旁 `StringraData/` |
 | `--help` | — | 用法 |
 
-`axiom_player.exe`：
+`stringra_player.exe`：
 
 | 参数 | 默认 | 说明 |
 |---|---|---|
@@ -1081,14 +1081,14 @@ pwsh tools\package.ps1 -SkipBuild -Symbols -Installer
 | `--net-connect host[:port]` | — | Player 作为客户端连接服务器（默认端口 7777） |
 | `--net-latency <ms>` | 0 | 单向延迟模拟 |
 | `--net-loss <percent>` | 0 | 丢包模拟（0–100） |
-| `--portable` | 关 | 配置/日志写入 exe 旁 `AxiomData/` |
+| `--portable` | 关 | 配置/日志写入 exe 旁 `StringraData/` |
 | `--help` | — | 用法 |
 
-`axiom_server.exe`（M9）：
+`stringra_server.exe`（M9）：
 
 | 参数 | 默认 | 说明 |
 |---|---|---|
-| `--scene <path>` | 空 | 加载 `.axscene.json` |
+| `--scene <path>` | 空 | 加载 `.sgrscene.json` |
 | `--port <N>` | 7777 | 监听端口 |
 | `--address <addr>` | `0.0.0.0` | 监听地址 |
 | `--latency <ms>` | 0 | 单向延迟模拟 |
@@ -1112,10 +1112,10 @@ pwsh tools\package.ps1 -SkipBuild -Symbols -Installer
 | 变量 | 作用 |
 |---|---|
 | `VCPKG_ROOT` | vcpkg 路径（CMake 预设的 toolchain 使用） |
-| `AX_EDITOR_CONFIG_DIR` | 覆盖配置目录（默认 `%LOCALAPPDATA%\Axiom`）；`--portable` 等价于指向 exe 旁 `AxiomData` |
-| `AX_EDITOR_INI` | 覆盖编辑器布局 ini 路径（默认 `<配置目录>\editor_layout.ini`） |
-| `AX_D3D11_WARP` | 设为 `1`/`true` 时强制 WARP（等价 `--warp`） |
-| `AX_AUDIO_NULL` | 未实现（Player 用 `--null-audio`；单测通过 `nullDevice` 显式启用空设备） |
+| `STRINGRA_EDITOR_CONFIG_DIR` | 覆盖配置目录（默认 `%LOCALAPPDATA%\Stringra`）；`--portable` 等价于指向 exe 旁 `StringraData` |
+| `STRINGRA_EDITOR_INI` | 覆盖编辑器布局 ini 路径（默认 `<配置目录>\editor_layout.ini`） |
+| `STRINGRA_D3D11_WARP` | 设为 `1`/`true` 时强制 WARP（等价 `--warp`） |
+| `STRINGRA_AUDIO_NULL` | 未实现（Player 用 `--null-audio`；单测通过 `nullDevice` 显式启用空设备） |
 | `SDL_VIDEODRIVER` | SDL3 驱动选择；Linux 校验时用 `offscreen`（Windows 不需要） |
 
 ---

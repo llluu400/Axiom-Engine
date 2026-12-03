@@ -1,9 +1,9 @@
-#include "ax/render/Mesh.h"
+#include "stringra/render/Mesh.h"
 
 #include <cmath>
 #include <cstddef>
 
-namespace ax::render {
+namespace stringra::render {
 
 // ---------------------------------------------------------------
 // primitives::MakeCube
@@ -91,12 +91,12 @@ Mesh primitives::MakeSphere(std::uint32_t slices, std::uint32_t stacks) {
     mesh.indices.reserve(stacks * slices * 6);
 
     for (std::uint32_t stack = 0; stack <= stacks; ++stack) {
-        const float phi   = ax::kPi * static_cast<float>(stack) / static_cast<float>(stacks);
+        const float phi   = stringra::kPi * static_cast<float>(stack) / static_cast<float>(stacks);
         const float sinPhi = std::sin(phi);
         const float cosPhi = std::cos(phi);
 
         for (std::uint32_t slice = 0; slice <= slices; ++slice) {
-            const float theta = 2.0f * ax::kPi * static_cast<float>(slice) / static_cast<float>(slices);
+            const float theta = 2.0f * stringra::kPi * static_cast<float>(slice) / static_cast<float>(slices);
             const float sinTheta = std::sin(theta);
             const float cosTheta = std::cos(theta);
 
@@ -218,4 +218,4 @@ Mesh primitives::MakeQuad(float width, float height) {
     return mesh;
 }
 
-} // namespace ax::render
+} // namespace stringra::render

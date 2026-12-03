@@ -7,7 +7,7 @@
 
 | 编号 | 原则 | 落地含义 |
 |---|---|---|
-| P-01 | 引擎不依赖 ImGui | 所有 UI 代码集中在 `apps/editor` 与 `ax_editor_core`（后者只含无 UI 的编辑器状态机） |
+| P-01 | 引擎不依赖 ImGui | 所有 UI 代码集中在 `apps/editor` 与 `stringra_editor_core`（后者只含无 UI 的编辑器状态机） |
 | P-02 | 依赖单向 | 上层依赖下层，禁止反向 include；依赖图见第 2 节 |
 | P-03 | 公共头不泄漏平台/图形类型 | 渲染用 POD 句柄，窗口用 `NativeWindowHandle`，SDL/D3D 类型不出现在公共头 |
 | P-04 | 无全局可变状态 | 除日志系统（受控单例）外，所有状态由 `EngineContext` 显式传递 |
@@ -23,37 +23,37 @@
 ```
 apps/editor        apps/player        apps/sandbox(开发验证宿主)
         │                  │                │
-        └──────────── ax_editor_core ────────┘   （M8 实际：Project/PIE/Gizmo/命令栈/GPU 缓存/场景提交，无 ImGui）
+        └──────────── stringra_editor_core ────────┘   （M8 实际：Project/PIE/Gizmo/命令栈/GPU 缓存/场景提交，无 ImGui）
                               │
         ┌──────────┬──────────┼──────────┬──────────┐
-     ax_scene   ax_assets  ax_physics  ax_audio   ax_logic   （按 M7 开关链接）
+     stringra_scene   stringra_assets  stringra_physics  stringra_audio   stringra_logic   （按 M7 开关链接）
         └──────────┴──────────┼──────────┴──────────┘
-                          ax_render                    （IRenderDevice + SceneRenderer）
+                          stringra_render                    （IRenderDevice + SceneRenderer）
                               │
-                      ax_render_d3d11                  （D3D11 后端与内嵌 HLSL）
+                      stringra_render_d3d11                  （D3D11 后端与内嵌 HLSL）
                               │
-                        ax_platform                    （窗口/输入/文件对话框/动态库/进程，SDL3 实现）
+                        stringra_platform                    （窗口/输入/文件对话框/动态库/进程，SDL3 实现）
                               │
-                          ax_core                      （日志/断言/Result/UUID/时间/路径/FrameArena/AssetId）
+                          stringra_core                      （日志/断言/Result/UUID/时间/路径/FrameArena/AssetId）
                               │
-                       ax_math (INTERFACE, glm)
+                       stringra_math (INTERFACE, glm)
 ```
 
 依赖约束：
 
-- `ax_core` 只依赖标准库 + spdlog；不依赖 glm（`ax_math` 才依赖 glm），避免底层被迫引入数学库。
-- `ax_scene` 允许在公共头暴露 entt（MVP 取舍），但**渲染/平台/资源模块禁止**暴露 entt。
-- `ax_render` 只允许 `ax_core`；需要窗口时只接收 `NativeWindowHandle`（POD），不链接 `ax_platform`。
-- `ax_editor_core` 承担 MVP 的运行时编排（`PieController`：物理/音频/逻辑/固定步长）；规划中的 `ax_runtime` 未单独拆出，二者职责合并，避免空壳层。
-- `ax_editor_core` 不依赖 ImGui 与具体渲染后端：管线着色器源码由 `apps/*` 传入（`PipelineSources`）。
+- `stringra_core` 只依赖标准库 + spdlog；不依赖 glm（`stringra_math` 才依赖 glm），避免底层被迫引入数学库。
+- `stringra_scene` 允许在公共头暴露 entt（MVP 取舍），但**渲染/平台/资源模块禁止**暴露 entt。
+- `stringra_render` 只允许 `stringra_core`；需要窗口时只接收 `NativeWindowHandle`（POD），不链接 `stringra_platform`。
+- `stringra_editor_core` 承担 MVP 的运行时编排（`PieController`：物理/音频/逻辑/固定步长）；规划中的 `stringra_runtime` 未单独拆出，二者职责合并，避免空壳层。
+- `stringra_editor_core` 不依赖 ImGui 与具体渲染后端：管线着色器源码由 `apps/*` 传入（`PipelineSources`）。
 - `apps/*` 只做入口、窗口循环与 UI；不得包含业务系统逻辑。
 
 ## 3. 进程与线程模型
 
 | 进程/线程 | 职责 | MVP 约束 |
 |---|---|---|
-| `axiom_editor.exe` | 编辑器 + 引擎 + ImGui + 运行时世界 | 单线程主循环；ImGui 与 D3D11 同线程 |
-| `axiom_player.exe` | 无 UI 运行时，加载项目与场景直接运行 | 与编辑器共享 `ax_editor_core` 的 Project/PIE/资源缓存/场景提交与逻辑模块 ABI |
+| `stringra_editor.exe` | 编辑器 + 引擎 + ImGui + 运行时世界 | 单线程主循环；ImGui 与 D3D11 同线程 |
+| `stringra_player.exe` | 无 UI 运行时，加载项目与场景直接运行 | 与编辑器共享 `stringra_editor_core` 的 Project/PIE/资源缓存/场景提交与逻辑模块 ABI |
 | 模块构建线程 | 调用 CMake 构建逻辑模块，收集 stdout/stderr | 唯一允许的工作线程；结果经原子标志回传主线程，不触碰引擎状态 |
 | 逻辑模块 DLL | 同进程加载，在 update 回调中执行用户代码 | 不得创建引擎对象、不得持有跨帧裸指针到引擎内部 |
 
@@ -87,7 +87,7 @@ apps/editor        apps/player        apps/sandbox(开发验证宿主)
 ### 5.1 Result 与错误
 
 ```cpp
-namespace ax {
+namespace stringra {
 
 enum class ErrorCode : std::uint16_t {
     None = 0, InvalidArgument, NotFound, AlreadyExists, IoError,
@@ -115,7 +115,7 @@ public:
     const Error& error() const;
 };
 
-} // namespace ax
+} // namespace stringra
 ```
 
 规则：`Result` 不放异常；第三方库抛出的异常必须在模块边界捕获并转换为 `Result` 或 fatal 日志。
@@ -123,7 +123,7 @@ public:
 ### 5.2 日志、断言、内存
 
 ```cpp
-namespace ax {
+namespace stringra {
 
 enum class LogLevel { Trace, Debug, Info, Warn, Error, Critical };
 
@@ -136,11 +136,11 @@ public:
 };
 
 // 宏（内部走 spdlog，编译期保留分类与级别）
-// AX_LOG_INFO("render", "device created: {}", name);
-// AX_LOG_ERROR("asset", "missing asset id={}", id);
+// STRINGRA_LOG_INFO("render", "device created: {}", name);
+// STRINGRA_LOG_ERROR("asset", "missing asset id={}", id);
 
 // 断言：Debug 断点 + 日志；Release 记录 critical 后终止进程（不静默继续）。
-#define AX_ASSERT(cond, ...) /* M1 落地 */
+#define STRINGRA_ASSERT(cond, ...) /* M1 落地 */
 
 // 帧内存：每帧重置的线性分配器，用于临时数组；禁止跨帧持有返回指针。
 class FrameArena {
@@ -150,7 +150,7 @@ public:
     void* Allocate(std::size_t size, std::size_t alignment);
 };
 
-} // namespace ax
+} // namespace stringra
 ```
 
 MVP 不实现自定义通用分配器；`FrameArena` 已足够覆盖编辑器每帧临时数据（拾取结果、材质数组等）。
@@ -158,7 +158,7 @@ MVP 不实现自定义通用分配器；`FrameArena` 已足够覆盖编辑器每
 ### 5.3 平台层
 
 ```cpp
-namespace ax {
+namespace stringra {
 
 enum class Key { /* A..Z, 0..9, F1..F12, Escape, Space, Shift, Control, Alt, Delete, F2 ... */ };
 enum class MouseButton { Left, Right, Middle };
@@ -225,13 +225,13 @@ public:
     virtual std::vector<std::string> TakeDroppedFiles() = 0;
 };
 
-} // namespace ax
+} // namespace stringra
 ```
 
 ### 5.4 时间
 
 ```cpp
-namespace ax {
+namespace stringra {
 
 struct FrameClock {
     double totalSeconds = 0.0;
@@ -241,13 +241,13 @@ struct FrameClock {
     float frameTimeP95Ms = 0.0f;    // 最近 120 帧滑窗
 };
 
-} // namespace ax
+} // namespace stringra
 ```
 
 ### 5.5 标识符
 
 ```cpp
-namespace ax {
+namespace stringra {
 
 using EntityId = std::uint64_t;    // 0 = 无效；序列化为 16 进制字符串
 using AssetId  = std::uint64_t;    // 0 = 无效；来自 .meta
@@ -256,7 +256,7 @@ EntityId GenerateEntityId();       // 随机 64 位，创建时与现有实体�
 std::string ToHexId(std::uint64_t id);
 Result<std::uint64_t> ParseHexId(std::string_view text);
 
-} // namespace ax
+} // namespace stringra
 ```
 
 ## 6. 数学与坐标约定
@@ -271,14 +271,14 @@ Result<std::uint64_t> ParseHexId(std::string_view text);
 | 变换顺序 | 局部矩阵 = T * R * S；世界矩阵 = 父世界 * 局部 | 与主流引擎一致 |
 | 缩放与法线 | 法线用世界矩阵逆转置 | 非等比缩放正确 |
 
-`ax/math` 提供：`Transform`、`Mat4` 别名、`LocalToWorld`、`WorldToLocal`、射线-AABB/OBB 求交、视锥构建与 AABB 剔除、屏幕坐标 ↔ 世界射线、四元数从欧拉角/矩阵分解。
+`stringra/math` 提供：`Transform`、`Mat4` 别名、`LocalToWorld`、`WorldToLocal`、射线-AABB/OBB 求交、视锥构建与 AABB 剔除、屏幕坐标 ↔ 世界射线、四元数从欧拉角/矩阵分解。
 
 ## 7. 场景数据模型
 
 ### 7.1 World 与实体
 
 ```cpp
-namespace ax {
+namespace stringra {
 
 class World {                                                   // PIMPL，内部持有 entt::registry
 public:
@@ -319,7 +319,7 @@ public:
     const entt::registry& Registry() const;
 };
 
-} // namespace ax
+} // namespace stringra
 ```
 
 实现取舍（记录，避免后续争论）：
@@ -330,7 +330,7 @@ public:
 ### 7.2 组件注册表（替代反射系统）
 
 ```cpp
-namespace ax {
+namespace stringra {
 
 struct ComponentTypeDesc {
     std::string_view name;                                      // "MeshRenderer"
@@ -350,18 +350,18 @@ public:
     std::span<const ComponentTypeDesc> All() const;
 };
 
-} // namespace ax
+} // namespace stringra
 ```
 
 理由：完整反射（字段级元数据 + 自动 UI）在 MVP 中收益低于成本。Inspector 的 UI 由编辑器侧按组件名注册绘制函数，引擎侧只关心序列化。
 
 > 约束：新增组件必须同时提供 `serialize/deserialize` 与单测往返；否则不允许合入（验收 AC-12 覆盖）。
 
-### 7.3 场景文件格式（`.axscene`）
+### 7.3 场景文件格式（`.sgrscene`）
 
 ```json
 {
-  "schema": "axiom.scene",
+  "schema": "stringra.scene",
   "version": 1,
   "nextEntitySequence": 42,
   "entities": [
@@ -415,7 +415,7 @@ public:
 ### 8.1 标识与元数据
 
 ```cpp
-namespace ax {
+namespace stringra {
 
 enum class AssetType {
     Unknown, Texture, Mesh, Material, AudioClip, Scene, LogicModule, Shader
@@ -431,7 +431,7 @@ struct AssetMeta {
     bool missing = false;
 };
 
-} // namespace ax
+} // namespace stringra
 ```
 
 边车文件命名：`assets/textures/wood.png` → `assets/textures/wood.png.meta`，内容为上述字段的 JSON。`.meta` 是**唯一 ID 来源**；删除 `.meta` 会导致引用失效（Console 报错 + 占位）。
@@ -439,7 +439,7 @@ struct AssetMeta {
 ### 8.2 资源管理
 
 ```cpp
-namespace ax {
+namespace stringra {
 
 template <typename T> using AssetHandle = std::shared_ptr<const T>;   // 强引用即保活
 
@@ -465,7 +465,7 @@ public:
     const TextureAsset* GetFallbackTexture() const;      // 洋红棋盘
 };
 
-} // namespace ax
+} // namespace stringra
 ```
 
 - 缓存键：`AssetId`；同 ID 重复请求返回同一 `shared_ptr`。
@@ -478,18 +478,18 @@ public:
 |---|---|---|---|
 | Texture | stb_image | RGBA8 + mip 关闭 + sRGB 标记 | 不支持压缩格式、DDS、HDR |
 | Mesh | Assimp（仅 glTF/GLB/OBJ） | 位置/法线/UV/索引、submesh、材质槽名 | 不做骨骼/动画；FBX 不列入验收 |
-| Material | 自研 `.axmat` JSON | baseColor/roughness/metallic/albedo 引用 | 无节点图 |
+| Material | 自研 `.sgrmat` JSON | baseColor/roughness/metallic/albedo 引用 | 无节点图 |
 | AudioClip | 资产只存路径；由音频系统按需解码 | `miniaudio` 声音实例 | 每个源独立解码，限制声源数量 |
 | Shader | 内置 HLSL（运行时 D3DCompile） | SM5.0 字节码缓存（进程内） | 无自定义 shader 热重载（TODO） |
 
-### 8.4 项目文件（`.axproj`）
+### 8.4 项目文件（`.sgrproj`）
 
 ```json
 {
-  "schema": "axiom.project",
+  "schema": "stringra.project",
   "version": 1,
   "name": "Hello Scene",
-  "startupScene": "scenes/main.axscene",
+  "startupScene": "scenes/main.sgrscene",
   "assetRoot": "assets",
   "modules": [
     { "name": "sample_game", "moduleTarget": "sample_game_module", "buildPreset": "windows-x64-release" }
@@ -500,7 +500,7 @@ public:
 }
 ```
 
-项目根判定：编辑器从命令行参数或"打开项目"对话框获得 `.axproj` 路径；向上不允许越界，所有资源路径必须位于项目根之下。
+项目根判定：编辑器从命令行参数或"打开项目"对话框获得 `.sgrproj` 路径；向上不允许越界，所有资源路径必须位于项目根之下。
 
 > M7 实现按目录约定发现逻辑模块（`<projectRoot>/modules/<name>/` + `<projectRoot>/Library/Modules/`），上例 `modules` 字段暂未解析。
 
@@ -509,7 +509,7 @@ public:
 ### 9.1 抽象接口
 
 ```cpp
-namespace ax {
+namespace stringra {
 
 enum class RenderBackend { D3D11, D3D12, Vulkan, OpenGL };
 enum class ShaderStage { Vertex, Pixel };
@@ -572,7 +572,7 @@ public:
 
 Result<std::unique_ptr<IRenderDevice>> CreateRenderDevice(RenderBackend, const DeviceDesc&);
 
-} // namespace ax
+} // namespace stringra
 ```
 
 未实现后端的工厂返回 `Error{Unsupported, "D3D12 backend not implemented (TODO M9)"}`。
@@ -597,7 +597,7 @@ Result<std::unique_ptr<IRenderDevice>> CreateRenderDevice(RenderBackend, const D
 ### 10.1 状态与职责
 
 ```cpp
-namespace ax::editor {
+namespace stringra::editor {
 
 struct EditorContext {
     // 非持有：生命周期由 EditorApp 控制
@@ -628,16 +628,16 @@ public:
     virtual bool IsVisible() const = 0;
 };
 
-} // namespace ax::editor {
+} // namespace stringra::editor {
 ```
 
 - Panel 列表：`MenuBar`（不属于 Dockspace）、`Hierarchy`、`Inspector`、`Viewport`、`AssetBrowser`、`Console`、`Stats`（可停靠到任意位置）。
-- 默认布局在代码中构建一次，`Reset Layout` 重建；布局持久化到 `%LOCALAPPDATA%/Axiom/editor_layout.ini`（可用 `AX_EDITOR_INI` 环境变量覆盖，便于测试）。
+- 默认布局在代码中构建一次，`Reset Layout` 重建；布局持久化到 `%LOCALAPPDATA%/Stringra/editor_layout.ini`（可用 `STRINGRA_EDITOR_INI` 环境变量覆盖，便于测试）。
 
 ### 10.2 命令栈
 
 ```cpp
-namespace ax::editor {
+namespace stringra::editor {
 
 class ICommand {
 public:
@@ -667,7 +667,7 @@ public:
     std::size_t Count() const;
 };
 
-} // namespace ax::editor {
+} // namespace stringra::editor {
 ```
 
 实现策略（关键取舍）：
@@ -733,18 +733,18 @@ public:
 
 ### 10.8 资源导入管线（M5-4）
 
-- `ax::AssetDatabase` 扫描 `<projectRoot>/assets/` 的源文件；每个源文件旁生成 `<source>.meta`（JSON：schema/version/id/type/sourcePath/importer/settings/sourceHash）。
+- `stringra::AssetDatabase` 扫描 `<projectRoot>/assets/` 的源文件；每个源文件旁生成 `<source>.meta`（JSON：schema/version/id/type/sourcePath/importer/settings/sourceHash）。
 - AssetId 首次生成后写入 `.meta` 并长期稳定；重复扫描不改变已有 ID。删除源文件时 `.meta` 保留并将其标记 `missing`。
 - 路径约束：`.meta` 的 `sourcePath` 必须是 `assets/` 下的相对路径，拒绝绝对路径与任何 `..` 段；所有文件访问都经 `ResolveProjectPath`。
-- 导入器：`texture.stb`（stb_image，PNG/JPG/BMP/TGA → RGBA8）、`mesh.assimp`（glTF/GLB/OBJ，AX_ENABLE_ASSETS 时启用；无 Assimp 时内置最小 OBJ 回退）、`audio.wav`（RIFF PCM 元数据）、`material.axmat`（JSON）。
+- 导入器：`texture.stb`（stb_image，PNG/JPG/BMP/TGA → RGBA8）、`mesh.assimp`（glTF/GLB/OBJ，STRINGRA_ENABLE_ASSETS 时启用；无 Assimp 时内置最小 OBJ 回退）、`audio.wav`（RIFF PCM 元数据）、`material.sgrmat`（JSON）。
 - Asset Browser：网格/列表两种视图、类型过滤与搜索；OS 文件拖入窗口时调用 `ImportFile`（项目外文件复制到 `assets/Imported/`），浏览器条目可拖到 Inspector 的 Mesh/Material/Audio/Texture 槽。
-- 视口引用：`GpuResourceCache` 按 AssetId 缓存网格/材质/纹理；材质由 `.axmat` 解析并按其 `albedo` 路径查找纹理。缺失纹理使用 64×64 洋红/黑棋盘占位，并以 `asset` 分类记录 error（含 AssetId、路径与来源实体），场景文件不被改写。
-- 音频：`AudioSourceComponent` 承载 `clip` 与播放参数（序列化）；M7 起由 `ax_audio`（miniaudio）负责资源试听与 PIE 播放。
+- 视口引用：`GpuResourceCache` 按 AssetId 缓存网格/材质/纹理；材质由 `.sgrmat` 解析并按其 `albedo` 路径查找纹理。缺失纹理使用 64×64 洋红/黑棋盘占位，并以 `asset` 分类记录 error（含 AssetId、路径与来源实体），场景文件不被改写。
+- 音频：`AudioSourceComponent` 承载 `clip` 与播放参数（序列化）；M7 起由 `stringra_audio`（miniaudio）负责资源试听与 PIE 播放。
 
 ## 11. 物理（Jolt）
 
 ```cpp
-namespace ax {
+namespace stringra {
 
 struct LineVertex { glm::vec3 position; glm::vec3 color; };
 struct RayHit { bool hit; float distance; EntityId entity; glm::vec3 point; glm::vec3 normal; };
@@ -773,7 +773,7 @@ public:
     float FixedStep() const;
 };
 
-} // namespace ax {
+} // namespace stringra {
 ```
 
 实现要点：
@@ -789,14 +789,14 @@ public:
 ## 12. 音频（miniaudio）
 
 ```cpp
-namespace ax::audio {
+namespace stringra::audio {
 
 class AudioSystem {
 public:
     struct Desc {
         float masterVolume = 1.0f;
         bool  nullDevice = false;                              // noDevice 引擎，供 CI/无设备
-        std::function<std::string(ax::AssetId)> resolveClip;   // AssetId -> 绝对路径
+        std::function<std::string(stringra::AssetId)> resolveClip;   // AssetId -> 绝对路径
     };
 
     explicit AudioSystem(scene::World& world);
@@ -807,7 +807,7 @@ public:
     std::string LastError() const;
 
     Result<void> Play(EntityId);                              // 幂等
-    Result<void> PlayOneShot(ax::AssetId clip, float volume = 1.0f);
+    Result<void> PlayOneShot(stringra::AssetId clip, float volume = 1.0f);
     void StopPreview();
     void Stop(EntityId); void Pause(EntityId); void Resume(EntityId);
     void StopAll(); void PauseAll(); void ResumeAll(); void PlayAllOnStart();
@@ -819,7 +819,7 @@ public:
     std::size_t DecodedVoiceCount() const;
 };
 
-} // namespace ax::audio {
+} // namespace stringra::audio {
 ```
 
 - 每个 `AudioSource` 惰性创建 `ma_sound`（从资源解析出的绝对路径加载）；`playOnStart` 在 PIE 启动时触发一次。
@@ -832,45 +832,45 @@ public:
 
 ### 13.1 ABI 契约
 
-实际实现以 `engine/logic/include/ax/logic/ModuleApi.h` 为准（仅 C POD，禁止 `<string>/<vector>/glm/entt`）：
+实际实现以 `engine/logic/include/stringra/logic/ModuleApi.h` 为准（仅 C POD，禁止 `<string>/<vector>/glm/entt`）：
 
 ```cpp
-#define AX_MODULE_ABI_VERSION 1u
+#define STRINGRA_MODULE_ABI_VERSION 1u
 
-typedef struct AxVec3 { float x, y, z; } AxVec3;
-typedef struct AxTransform {
-    AxVec3 position;
+typedef struct StringraVec3 { float x, y, z; } StringraVec3;
+typedef struct StringraTransform {
+    StringraVec3 position;
     float  rotation[4];   // x, y, z, w
-    AxVec3 scale;
-} AxTransform;
+    StringraVec3 scale;
+} StringraTransform;
 
-typedef struct AxHostApi {
+typedef struct StringraHostApi {
     uint32_t structSize;
     void*    user;
 
     void (*log)(void* user, int level, const char* message);
-    int  (*getTransform)(void* user, uint64_t entity, AxTransform* out);
-    int  (*setTransform)(void* user, uint64_t entity, const AxTransform* in);
+    int  (*getTransform)(void* user, uint64_t entity, StringraTransform* out);
+    int  (*setTransform)(void* user, uint64_t entity, const StringraTransform* in);
     int  (*isKeyDown)(void* user, int key);
     int  (*playAudio)(void* user, uint64_t entity);
     void (*stopAudio)(void* user, uint64_t entity);
     uint64_t (*spawnEntity)(void* user, const char* name);
     int  (*destroyEntity)(void* user, uint64_t entity);
     float (*getDeltaTime)(void* user);
-} AxHostApi;
+} StringraHostApi;
 
-typedef struct AxModuleDesc {
+typedef struct StringraModuleDesc {
     uint32_t abiVersion;
     uint32_t structSize;
     const char* name;
-    void* (*createInstance)(const AxHostApi* host, uint64_t entity,
+    void* (*createInstance)(const StringraHostApi* host, uint64_t entity,
                             const char* propertiesJson);
     void  (*destroyInstance)(void* instance);
     void  (*updateInstance)(void* instance, float deltaSeconds);
-} AxModuleDesc;
+} StringraModuleDesc;
 
 // 每个模块库必须导出：
-AX_MODULE_EXPORT const AxModuleDesc* AxGetModuleDesc();
+STRINGRA_MODULE_EXPORT const StringraModuleDesc* StringraGetModuleDesc();
 ```
 
 规则（违反即崩溃，写入使用说明）：
@@ -944,24 +944,24 @@ Idle
 
 | 目标 | 类型 | 依赖 | 说明 |
 |---|---|---|---|
-| `ax_core` | STATIC | spdlog | Result/Log/Assert/UUID/Path/FrameArena |
-| `ax_math` | INTERFACE | glm | 头文件数学库 |
-| `ax_platform` | STATIC | ax_core, SDL3::SDL3 | 窗口/输入/对话框/动态库/进程 |
-| `ax_render` | STATIC | ax_core, ax_math | 抽象接口 + SceneRenderer/Camera/Mesh/Material |
-| `ax_render_d3d11` | STATIC | ax_render, d3d11, dxgi, d3dcompiler | D3D11 后端与内嵌 HLSL |
-| `ax_scene` | STATIC | ax_core, ax_math, entt | World/组件/序列化 |
-| `ax_assets` | STATIC | ax_core, ax_platform, assimp, stb | 资源管理 + 导入器 |
-| `ax_physics` | STATIC | ax_core, ax_math, ax_scene, Jolt | 可被 `AX_ENABLE_PHYSICS=OFF` 关闭 |
-| `ax_audio` | STATIC | ax_core, ax_scene, ax_assets, miniaudio | 可被 `AX_ENABLE_AUDIO=OFF` 关闭 |
-| `ax_logic` | STATIC | ax_core, ax_platform, ax_scene | 模块宿主/管理 |
-| `ax_net` | STATIC | ax_core, ax_scene, enet（M9） | `INetTransport`/ENet/协议/NetworkRuntime |
-| `ax_editor_core` | STATIC | ax_core, ax_math, ax_scene, ax_assets, ax_render（+phys/audio/logic/net 可选） | 命令栈/选择/PIE/Gizmo/GPU 缓存/场景提交（无 ImGui） |
-| `axiom_editor` | EXE | imgui, ax_editor_core, ax_render_d3d11, SDL3 | 编辑器（含 Network 面板） |
-| `axiom_player` | EXE | ax_editor_core, ax_platform, ax_render_d3d11, ax_assets | 运行时（支持 `--net-host/--net-connect`） |
-| `axiom_server` | EXE | ax_core, ax_scene, ax_net（M9） | 无窗口/无渲染专用服务器 |
-| `sandbox` | EXE | ax_render_d3d11, ax_platform, ax_assets | 开发验证宿主（非交付物） |
-| `sample_game_module` | SHARED | ax/logic/ModuleApi.h + 无引擎链接 | 示例逻辑模块 |
-| `ax_tests_*` | EXE | Catch2 v3 | 单元/集成测试 |
+| `stringra_core` | STATIC | spdlog | Result/Log/Assert/UUID/Path/FrameArena |
+| `stringra_math` | INTERFACE | glm | 头文件数学库 |
+| `stringra_platform` | STATIC | stringra_core, SDL3::SDL3 | 窗口/输入/对话框/动态库/进程 |
+| `stringra_render` | STATIC | stringra_core, stringra_math | 抽象接口 + SceneRenderer/Camera/Mesh/Material |
+| `stringra_render_d3d11` | STATIC | stringra_render, d3d11, dxgi, d3dcompiler | D3D11 后端与内嵌 HLSL |
+| `stringra_scene` | STATIC | stringra_core, stringra_math, entt | World/组件/序列化 |
+| `stringra_assets` | STATIC | stringra_core, stringra_platform, assimp, stb | 资源管理 + 导入器 |
+| `stringra_physics` | STATIC | stringra_core, stringra_math, stringra_scene, Jolt | 可被 `STRINGRA_ENABLE_PHYSICS=OFF` 关闭 |
+| `stringra_audio` | STATIC | stringra_core, stringra_scene, stringra_assets, miniaudio | 可被 `STRINGRA_ENABLE_AUDIO=OFF` 关闭 |
+| `stringra_logic` | STATIC | stringra_core, stringra_platform, stringra_scene | 模块宿主/管理 |
+| `stringra_net` | STATIC | stringra_core, stringra_scene, enet（M9） | `INetTransport`/ENet/协议/NetworkRuntime |
+| `stringra_editor_core` | STATIC | stringra_core, stringra_math, stringra_scene, stringra_assets, stringra_render（+phys/audio/logic/net 可选） | 命令栈/选择/PIE/Gizmo/GPU 缓存/场景提交（无 ImGui） |
+| `stringra_editor` | EXE | imgui, stringra_editor_core, stringra_render_d3d11, SDL3 | 编辑器（含 Network 面板） |
+| `stringra_player` | EXE | stringra_editor_core, stringra_platform, stringra_render_d3d11, stringra_assets | 运行时（支持 `--net-host/--net-connect`） |
+| `stringra_server` | EXE | stringra_core, stringra_scene, stringra_net（M9） | 无窗口/无渲染专用服务器 |
+| `sandbox` | EXE | stringra_render_d3d11, stringra_platform, stringra_assets | 开发验证宿主（非交付物） |
+| `sample_game_module` | SHARED | stringra/logic/ModuleApi.h + 无引擎链接 | 示例逻辑模块 |
+| `stringra_tests_*` | EXE | Catch2 v3 | 单元/集成测试 |
 
 ### 16.2 目录树（M10 实际；括号内为首次创建里程碑）
 
@@ -987,33 +987,33 @@ Idle
 │  ├─ PlatformWindows.cmake                    (M1)
 │  └─ Packaging.cmake                          (M8)
 ├─ engine/
-│  ├─ core/include/ax/core/
+│  ├─ core/include/stringra/core/
 │  │  ├─ Result.h  Log.h  Assert.h  Types.h  Uuid.h  AssetId.h  Time.h  Path.h  FrameArena.h
 │  │  └─ src/                                  (M1)
-│  ├─ math/include/ax/math/
+│  ├─ math/include/stringra/math/
 │  │  ├─ Math.h  Transform.h  Ray.h  Aabb.h  Frustum.h  ScreenRay.h
 │  │  └─ src/                                  (M1)
-│  ├─ platform/include/ax/platform/
+│  ├─ platform/include/stringra/platform/
 │  │  ├─ Platform.h  Window.h  Input.h  FileDialog.h  DynamicLibrary.h  Process.h  NativeHandle.h
 │  │  └─ src/sdl3/ · src/win32/                (M1)
-│  ├─ render/include/ax/render/
+│  ├─ render/include/stringra/render/
 │  │  ├─ RenderDevice.h  RenderTypes.h  SceneRenderer.h  LineRenderer.h
 │  │  └─ src/d3d11/ · SceneRenderer.cpp        (M2)
-│  ├─ scene/include/ax/scene/
+│  ├─ scene/include/stringra/scene/
 │  │  ├─ World.h  EntityId.h  Components.h  ComponentRegistry.h  Hierarchy.h  SceneSerializer.h
 │  │  └─ src/                                  (M3)
-│  ├─ assets/include/ax/assets/
+│  ├─ assets/include/stringra/assets/
 │  │  ├─ AssetManager.h  AssetTypes.h  Project.h  Importers.h
 │  │  └─ src/importers/                        (M3)
-│  ├─ physics/include/ax/physics/{PhysicsSystem.h,PhysicsTypes.h}      (M7)
-│  ├─ audio/include/ax/audio/{AudioSystem.h,AudioTypes.h}              (M7)
-│  ├─ logic/include/ax/logic/{ModuleApi.h,ModuleHost.h,ModuleManager.h,LogicSystem.h}
+│  ├─ physics/include/stringra/physics/{PhysicsSystem.h,PhysicsTypes.h}      (M7)
+│  ├─ audio/include/stringra/audio/{AudioSystem.h,AudioTypes.h}              (M7)
+│  ├─ logic/include/stringra/logic/{ModuleApi.h,ModuleHost.h,ModuleManager.h,LogicSystem.h}
 │  │  └─ src/                                  (M7)
-│  ├─ net/include/ax/net/{NetTypes.h,NetSerializer.h,NetProtocol.h,NetTransport.h,NetworkRuntime.h}
+│  ├─ net/include/stringra/net/{NetTypes.h,NetSerializer.h,NetProtocol.h,NetTransport.h,NetworkRuntime.h}
 │  │  └─ src/{ENetTransport.cpp,NetworkRuntime.cpp}   (M9)
-│  ├─ runtime/include/ax/runtime/{EngineContext.h,Runtime.h,Config.h}
+│  ├─ runtime/include/stringra/runtime/{EngineContext.h,Runtime.h,Config.h}
 │  │  └─ src/                                  (M2 起逐步)
-│  └─ editor_core/include/ax/editor/
+│  └─ editor_core/include/stringra/editor/
 │     ├─ EditorContext.h  Command.h  CommandStack.h  Selection.h  PlaySession.h
 │     ├─ Gizmo.h  EditorCamera.h  ComponentInspector.h
 │     └─ src/                                  (M6)
@@ -1026,23 +1026,23 @@ Idle
 ├─ samples/minimal/modules/sample_game_module/                          (M7)
 │  ├─ CMakeLists.txt  sample_game_module.cpp
 ├─ samples/hello_scene/                                                 (M8)
-│  ├─ hello_scene.axproj  scenes/main.axscene
+│  ├─ hello_scene.sgrproj  scenes/main.sgrscene
 │  ├─ assets/{meshes,textures,materials,audio}/
 │  └─ Library/            (生成物，gitignore)
 ├─ assets/builtin/
 │  ├─ shaders/{lit.hlsl,line.hlsl}
-│  ├─ materials/default.axmat
+│  ├─ materials/default.sgrmat
 │  └─ textures/{fallback_checker.png,white.png}
-├─ assets/icon/{axiom.ico,axiom.png,axiom.rc}                            (M10)
+├─ assets/icon/{stringra.ico,stringra.png,stringra.rc}                            (M10)
 ├─ tests/
 │  ├─ unit/{core_tests.cpp,math_tests.cpp,scene_tests.cpp,asset_tests.cpp,
 │  │        physics_tests.cpp,audio_tests.cpp,logic_tests.cpp,editor_core_tests.cpp,net_tests.cpp}
 │  ├─ integration/{scene_roundtrip_tests.cpp,render_smoke_warp.cpp,module_hot_reload_tests.cpp}
-│  └─ fixtures/{perf.axproj,scenes/{perf_500,perf_1000}.axscene.json,assets/,modules/}
+│  └─ fixtures/{perf.sgrproj,scenes/{perf_500,perf_1000}.sgrscene.json,assets/,modules/}
 ├─ licenses/                               (M8，打包时填充第三方许可证原文)
 ├─ tools/
 │  ├─ bootstrap.ps1  build.ps1  test.ps1  run-editor.ps1  package.ps1    (M1 / M8 / M10)
-│  ├─ installer/axiom.iss                                               (M10)
+│  ├─ installer/stringra.iss                                               (M10)
 │  ├─ gen_perf_fixtures.py                                              (M8)
 │  └─ ci/
 ├─ dist/                                  (M8/M10 打包产物，gitignore)
@@ -1056,7 +1056,7 @@ Idle
 
 - 预设：`windows-x64-debug`、`windows-x64-release`、`windows-x64-ci`（Ninja + MSVC 环境）。
 - 生成目录：`out/build/<preset>/`；可执行与 DLL 在 `out/build/<preset>/bin/`；库在 `.../lib/`；
-  运行日志默认在 `%LOCALAPPDATA%\Axiom\Logs\`（`--portable` 时在 exe 旁 `AxiomData\Logs\`）。
+  运行日志默认在 `%LOCALAPPDATA%\Stringra\Logs\`（`--portable` 时在 exe 旁 `StringraData\Logs\`）。
 - 引擎内置资源 `assets/builtin/` 构建时复制到 `bin/assets/builtin/`。
 - 模块 DLL 输出到项目 `Library/Modules/`（示例项目内），构建产物可在 `Library/ModuleBuild/`，热重载时拷贝。
 - 编译选项：`/W4 /permissive- /utf-8 /Zc:__cplusplus /EHsc`，引擎目标 `-WX`（警告即错误），第三方目标不启用。
@@ -1086,7 +1086,7 @@ Idle
 | 能力 | 预留点 | 不做的部分 |
 |---|---|---|
 | 动画 | `MeshRenderer` 增 `skinnedMesh(AssetId)` + `Animator` 组件（M9） | 骨骼/动画图/编辑器时间轴 |
-| 网络 | M9 已实现：`ax_net` + `INetTransport` + `NetworkRuntime`（ENet 默认，可替换 GameNetworkingSockets） | 客户端预测/回滚、组件级复制、NAT 穿透、TLS、分区分服 |
+| 网络 | M9 已实现：`stringra_net` + `INetTransport` + `NetworkRuntime`（ENet 默认，可替换 GameNetworkingSockets） | 客户端预测/回滚、组件级复制、NAT 穿透、TLS、分区分服 |
 | 插件系统 | `IEditorPanel` 已是接口；`ComponentTypeDesc` 可按模块注册 | 动态加载 UI 插件、权限 |
 | 多窗口 | `IRenderDevice` 的 `ViewportDesc` 已参数化 target | 多 swapchain/多 ImGui context |
 | 后端扩展 | `RenderBackend` 枚举 + 工厂 | DX12/Vulkan/GL 实现 |
@@ -1099,19 +1099,19 @@ Idle
 | 项 | 草案 | 落地 | 原因 |
 |---|---|---|---|
 | 窗口所有权 | `Result<unique_ptr<IWindow>>` | `Result<IWindow*>`，平台持有窗口 | 避免平台内部窗口表与调用方双重所有权 |
-| `ax_math` | STATIC 目标 | INTERFACE 头文件库（inline 实现） | 无源文件，减少空库；警告由使用方目标统一施加 |
-| 日志格式化 | 未定 | `Log.h` 公开包含 `<spdlog/fmt/fmt.h>`，`ax_core` PUBLIC 链接 spdlog | 类型安全的 `{}` 格式化；登记为 NFR-06 第三方头例外（仅此一处） |
+| `stringra_math` | STATIC 目标 | INTERFACE 头文件库（inline 实现） | 无源文件，减少空库；警告由使用方目标统一施加 |
+| 日志格式化 | 未定 | `Log.h` 公开包含 `<spdlog/fmt/fmt.h>`，`stringra_core` PUBLIC 链接 spdlog | 类型安全的 `{}` 格式化；登记为 NFR-06 第三方头例外（仅此一处） |
 | 动态库 | `IDynamicLibrary` 抽象 | `SDL_LoadObject/SDL_LoadFunction/SDL_UnloadObject` 实现；`FindSymbol` 返回 `void*` | 避免在公共头暴露 SDL 类型；函数指针经等宽 union 转 `void*`（Windows/Linux 成立） |
-| 可执行目录 | 未定 | `ax::GetExecutableDirectory()`（`SDL_GetBasePath`） | 日志目录解析需要在 `CreatePlatform` 之前可用 |
-| 平台开关 | 无 | `AX_ENABLE_PLATFORM`（Windows 默认 ON，其他平台默认 OFF） | 支持无 SDL3 环境构建 core/math + 测试（跨平台预留与本地校验） |
+| 可执行目录 | 未定 | `stringra::GetExecutableDirectory()`（`SDL_GetBasePath`） | 日志目录解析需要在 `CreatePlatform` 之前可用 |
+| 平台开关 | 无 | `STRINGRA_ENABLE_PLATFORM`（Windows 默认 ON，其他平台默认 OFF） | 支持无 SDL3 环境构建 core/math + 测试（跨平台预留与本地校验） |
 | 构建入口 | "CMake + Ninja" | Ninja 预设 + `tools/build.ps1` 自动导入 `VsDevCmd.bat` | 裸跑 `cmake --preset` 需 Developer PowerShell，脚本消除该门槛 |
 | 日志文件名 | `editor-YYYYMMDD-HHMMSS.log` | `<baseName>-YYYYMMDD-HHMMSS.log` + 旋转（10MB×3） | 与模块/进程共用实现；baseName 由应用传入 |
 
 ### 19.2 已完成的验证（Linux 沙箱，非 Windows）
 
 - 工具链：CMake 3.28.3、Ninja、g++ 13.3（`-Wall -Wextra -Wpedantic -Wshadow -Werror`）。
-- `AX_ENABLE_PLATFORM=OFF`：`ax_core` + `ax_math` 构建通过；Catch2 用例 **22/22** 通过（含路径沙箱、ID 往返、FrameClock 钳制、Transform 分解、射线/OBB、视锥剔除、日志落盘）。
-- `AX_ENABLE_PLATFORM=ON` + `AX_SDL3_FETCHCONTENT=ON`（SDL3 `release-3.2.0`，headless 构建）：`ax_platform` 与 `sandbox` 编译链接通过。
+- `STRINGRA_ENABLE_PLATFORM=OFF`：`stringra_core` + `stringra_math` 构建通过；Catch2 用例 **22/22** 通过（含路径沙箱、ID 往返、FrameClock 钳制、Transform 分解、射线/OBB、视锥剔除、日志落盘）。
+- `STRINGRA_ENABLE_PLATFORM=ON` + `STRINGRA_SDL3_FETCHCONTENT=ON`（SDL3 `release-3.2.0`，headless 构建）：`stringra_platform` 与 `sandbox` 编译链接通过。
 - `sandbox --frames 40`（`SDL_VIDEODRIVER=offscreen`）退出码 0，日志写入 `bin/Logs/`。
 - **未验证**：MSVC/Windows 上的 AC-01/02/03（vcpkg 三元组、Ninja + 环境导入、真实窗口/DPI/IME）。由使用者在 Windows 执行并回传结果。
 
@@ -1127,14 +1127,14 @@ Idle
 
 ```
 apps/editor ─┐
-apps/player ─┼─> ax_editor_core ─> ax_net ─> ax_scene / ax_core
+apps/player ─┼─> stringra_editor_core ─> stringra_net ─> stringra_scene / stringra_core
 apps/server ─┘                       └─> enet（仅 ENetTransport.cpp 包含）
 ```
 
-- `ax_net` 公共头不暴露 ENet 类型；替换传输只需实现 `INetTransport` 并改 `CreateENetTransport()` 调用点。
+- `stringra_net` 公共头不暴露 ENet 类型；替换传输只需实现 `INetTransport` 并改 `CreateENetTransport()` 调用点。
 - 所有网络推进在**主线程**：`NetworkRuntime::Tick()` → `INetTransport::Poll()` →
   连接/断开/收包事件 → 握手、心跳、快照、自定义消息队列；无独立网络线程。
-- 逻辑模块通过 `AxHostApi` 的 `netSend/netReceive/netIsConnected/netIsServer` 访问网络，
+- 逻辑模块通过 `StringraHostApi` 的 `netSend/netReceive/netIsConnected/netIsServer` 访问网络，
   跨 ABI 仅使用整数与 POD 字节；ABI 版本保持 1（只在结构末尾追加函数指针）。
 - 热重载：`NetworkRuntime` 生命周期由宿主（EditorApp/Player main）持有，模块卸载不关闭连接；
   模块重载后重新注册回调即可继续收发。
@@ -1147,12 +1147,12 @@ apps/server ─┘                       └─> enet（仅 ENetTransport.cpp �
 
 | 项 | 决策 |
 |---|---|
-| Release CRT | `/MT`（`AX_STATIC_CRT=ON`），与 `x64-windows-static` 匹配，无 VC redist 依赖 |
+| Release CRT | `/MT`（`STRINGRA_STATIC_CRT=ON`），与 `x64-windows-static` 匹配，无 VC redist 依赖 |
 | Debug CRT | `/MDd` + `x64-windows-static-md`，仅用于开发，不进发布包 |
 | 第三方 | vcpkg 静态 triplet + FetchContent 静态目标；ENet/GLM/entt/json 等全静态 |
-| 内置资源 | 着色器 `EmbeddedShaders.h`；图标/版本资源 `assets/icon/axiom.rc` 编入 exe |
-| 数据目录 | 默认 `%LOCALAPPDATA%\Axiom`（配置/布局/日志/最近项目）；`--portable` → exe 旁 `AxiomData` |
-| 主产物 | `dist/axiom-mvp-<ver>-portable.zip` + `SHA256SUMS.txt` |
+| 内置资源 | 着色器 `EmbeddedShaders.h`；图标/版本资源 `assets/icon/stringra.rc` 编入 exe |
+| 数据目录 | 默认 `%LOCALAPPDATA%\Stringra`（配置/布局/日志/最近项目）；`--portable` → exe 旁 `StringraData` |
+| 主产物 | `dist/stringra-mvp-<ver>-portable.zip` + `SHA256SUMS.txt` |
 | 可选产物 | `-Symbols` PDB zip；`-Installer` Inno Setup `setup.exe` |
 | 许可证 | `licenses/<name>/LICENSE.txt`，含 ENet；`THIRD_PARTY_NOTICES.md` 同步 |
 | CI | `.github/workflows/release.yml` 由 `v*` tag 触发：构建 → ctest → 打包 → 校验和 → GitHub Release |
@@ -1160,8 +1160,8 @@ apps/server ─┘                       └─> enet（仅 ENetTransport.cpp �
 发布包安装布局：
 
 ```
-axiom-mvp-<ver>/
-  axiom_editor.exe  axiom_player.exe  axiom_server.exe  axiom.png
+stringra-mvp-<ver>/
+  stringra_editor.exe  stringra_player.exe  stringra_server.exe  stringra.png
   README.md  THIRD_PARTY_NOTICES.md  ENGINE_MANUAL.md
   licenses/
   samples/hello_scene/  samples/minimal/

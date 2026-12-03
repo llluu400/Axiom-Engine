@@ -1,4 +1,4 @@
-#include "ax/core/Log.h"
+#include "stringra/core/Log.h"
 
 #include <spdlog/pattern_formatter.h>
 #include <spdlog/sinks/base_sink.h>
@@ -22,47 +22,47 @@ namespace {
 
 std::mutex g_mutex;
 bool g_initialized = false;
-ax::LogLevel g_level = ax::LogLevel::Info;
+stringra::LogLevel g_level = stringra::LogLevel::Info;
 std::string g_logFilePath;
 std::vector<std::shared_ptr<spdlog::sinks::sink>> g_sinks;
-std::vector<std::shared_ptr<ax::ILogSink>> g_customSinks;
+std::vector<std::shared_ptr<stringra::ILogSink>> g_customSinks;
 std::map<std::string, std::shared_ptr<spdlog::logger>> g_loggers;
 
-spdlog::level::level_enum ToSpdlogLevel(ax::LogLevel level) {
+spdlog::level::level_enum ToSpdlogLevel(stringra::LogLevel level) {
     switch (level) {
-    case ax::LogLevel::Trace: return spdlog::level::trace;
-    case ax::LogLevel::Debug: return spdlog::level::debug;
-    case ax::LogLevel::Info: return spdlog::level::info;
-    case ax::LogLevel::Warn: return spdlog::level::warn;
-    case ax::LogLevel::Error: return spdlog::level::err;
-    case ax::LogLevel::Critical: return spdlog::level::critical;
-    case ax::LogLevel::Off: return spdlog::level::off;
+    case stringra::LogLevel::Trace: return spdlog::level::trace;
+    case stringra::LogLevel::Debug: return spdlog::level::debug;
+    case stringra::LogLevel::Info: return spdlog::level::info;
+    case stringra::LogLevel::Warn: return spdlog::level::warn;
+    case stringra::LogLevel::Error: return spdlog::level::err;
+    case stringra::LogLevel::Critical: return spdlog::level::critical;
+    case stringra::LogLevel::Off: return spdlog::level::off;
     }
     return spdlog::level::info;
 }
 
-ax::LogLevel ToAxLevel(spdlog::level::level_enum level) {
+stringra::LogLevel ToAxLevel(spdlog::level::level_enum level) {
     switch (level) {
-    case spdlog::level::trace: return ax::LogLevel::Trace;
-    case spdlog::level::debug: return ax::LogLevel::Debug;
-    case spdlog::level::info: return ax::LogLevel::Info;
-    case spdlog::level::warn: return ax::LogLevel::Warn;
-    case spdlog::level::err: return ax::LogLevel::Error;
-    case spdlog::level::critical: return ax::LogLevel::Critical;
-    case spdlog::level::off: return ax::LogLevel::Off;
-    default: return ax::LogLevel::Info;
+    case spdlog::level::trace: return stringra::LogLevel::Trace;
+    case spdlog::level::debug: return stringra::LogLevel::Debug;
+    case spdlog::level::info: return stringra::LogLevel::Info;
+    case spdlog::level::warn: return stringra::LogLevel::Warn;
+    case spdlog::level::err: return stringra::LogLevel::Error;
+    case spdlog::level::critical: return stringra::LogLevel::Critical;
+    case spdlog::level::off: return stringra::LogLevel::Off;
+    default: return stringra::LogLevel::Info;
     }
 }
 
 // 把日志转发给引擎外部 sink（M4 编辑器 Console）。sink 内部不得再次写日志。
 class SinkBridge final : public spdlog::sinks::base_sink<std::mutex> {
 public:
-    explicit SinkBridge(std::shared_ptr<ax::ILogSink> externalSink)
+    explicit SinkBridge(std::shared_ptr<stringra::ILogSink> externalSink)
         : custom_(std::move(externalSink)) {}
 
 protected:
     void sink_it_(const spdlog::details::log_msg& msg) override {
-        ax::LogEntry entry;
+        stringra::LogEntry entry;
         entry.level = ToAxLevel(msg.level);
         entry.category.assign(msg.logger_name.begin(), msg.logger_name.end());
         entry.message.assign(msg.payload.begin(), msg.payload.end());
@@ -75,7 +75,7 @@ protected:
     void flush_() override {}
 
 private:
-    std::shared_ptr<ax::ILogSink> custom_;
+    std::shared_ptr<stringra::ILogSink> custom_;
 };
 
 std::shared_ptr<spdlog::logger> GetLoggerLocked(std::string_view category) {
@@ -105,7 +105,7 @@ void ResetLocked() {
     g_initialized = false;
 }
 
-std::string BuildLogFilePath(const ax::LogConfig& config) {
+std::string BuildLogFilePath(const stringra::LogConfig& config) {
     std::filesystem::path directory =
         config.directory.empty() ? std::filesystem::path("Logs") : std::filesystem::path(config.directory);
     std::filesystem::create_directories(directory);
@@ -130,7 +130,7 @@ std::string BuildLogFilePath(const ax::LogConfig& config) {
 
 } // namespace
 
-namespace ax {
+namespace stringra {
 
 void Log::Initialize(const LogConfig& config) {
     std::lock_guard<std::mutex> lock(g_mutex);
@@ -244,4 +244,4 @@ std::string_view Log::GetLogFilePath() noexcept {
     return g_logFilePath;
 }
 
-} // namespace ax
+} // namespace stringra

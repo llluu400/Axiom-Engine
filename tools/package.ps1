@@ -25,7 +25,7 @@ $repoRoot = Split-Path -Parent $PSScriptRoot
 Set-Location $repoRoot
 
 $buildDir = Join-Path $repoRoot "out/build/$Preset"
-$stageName = "axiom-mvp-$Version"
+$stageName = "stringra-mvp-$Version"
 $stageDir = Join-Path $repoRoot "dist/$stageName"
 $zipPath = Join-Path $repoRoot "dist/$stageName-portable.zip"
 $symbolsZip = Join-Path $repoRoot "dist/$stageName-symbols.zip"
@@ -36,7 +36,7 @@ if (-not $SkipBuild) {
     if ($LASTEXITCODE -ne 0) { throw "构建失败（退出码 $LASTEXITCODE）" }
 }
 
-foreach ($exe in @("axiom_editor.exe", "axiom_player.exe", "axiom_server.exe")) {
+foreach ($exe in @("stringra_editor.exe", "stringra_player.exe", "stringra_server.exe")) {
     if (-not (Test-Path (Join-Path $buildDir "bin/$exe"))) {
         throw "未找到 $buildDir/bin/$exe。请先构建 $Preset。"
     }
@@ -91,10 +91,10 @@ Get-ChildItem -Path (Join-Path $buildDir "bin") -Filter "*.dll" -ErrorAction Sil
 $dumpbin = Get-Command dumpbin.exe -ErrorAction SilentlyContinue
 if ($dumpbin) {
     $forbidden = "VCRUNTIME|MSVCP|ucrtbased|api-ms-win-crt|MSVCR"
-    foreach ($exe in @("axiom_editor.exe", "axiom_player.exe", "axiom_server.exe")) {
+    foreach ($exe in @("stringra_editor.exe", "stringra_player.exe", "stringra_server.exe")) {
         $dependencies = (& $dumpbin.Source /nologo /dependents (Join-Path $stageDir $exe)) -join "`n"
         if ($dependencies -match $forbidden) {
-            throw "$exe 仍依赖 VC runtime，请使用 x64-windows-static + AX_STATIC_CRT=ON 构建。"
+            throw "$exe 仍依赖 VC runtime，请使用 x64-windows-static + STRINGRA_STATIC_CRT=ON 构建。"
         }
     }
     Write-Host "[package] dependency check: no VC runtime DLLs"
@@ -198,7 +198,7 @@ if ($Installer) {
     $iscc = $isccCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
     if (-not $iscc) { throw "未找到 Inno Setup 6（ISCC.exe）。请安装后重试或去掉 -Installer。" }
 
-    $script = Join-Path $repoRoot "tools/installer/axiom.iss"
+    $script = Join-Path $repoRoot "tools/installer/stringra.iss"
     & $iscc "/DMyAppVersion=$Version" "/DStageDir=$stageDir" "/O$(Join-Path $repoRoot 'dist')" `
         "/F$stageName-setup" $script
     if ($LASTEXITCODE -ne 0) { throw "Inno Setup 编译失败（退出码 $LASTEXITCODE）" }

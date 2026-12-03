@@ -1,10 +1,10 @@
-#include "ax/physics/PhysicsSystem.h"
+#include "stringra/physics/PhysicsSystem.h"
 
-#include "ax/core/Log.h"
-#include "ax/core/Uuid.h"
-#include "ax/scene/components/Hierarchy.h"
-#include "ax/scene/components/PhysicsComponents.h"
-#include "ax/scene/components/TransformComponent.h"
+#include "stringra/core/Log.h"
+#include "stringra/core/Uuid.h"
+#include "stringra/scene/components/Hierarchy.h"
+#include "stringra/scene/components/PhysicsComponents.h"
+#include "stringra/scene/components/TransformComponent.h"
 
 #include <Jolt/Jolt.h>
 #include <Jolt/Core/Factory.h>
@@ -29,10 +29,10 @@
 #include <mutex>
 #include <unordered_map>
 
-namespace ax::physics {
+namespace stringra::physics {
 
-using ax::scene::BodyMotionType;
-using ax::scene::ColliderShape;
+using stringra::scene::BodyMotionType;
+using stringra::scene::ColliderShape;
 
 namespace {
 
@@ -48,7 +48,7 @@ void JoltTraceImpl(const char* format, ...) {
     va_start(args, format);
     std::vsnprintf(buffer, sizeof(buffer), format, args);
     va_end(args);
-    AX_LOG_WARN("physics", "Jolt: {}", buffer);
+    STRINGRA_LOG_WARN("physics", "Jolt: {}", buffer);
 }
 
 void AcquireJolt() {
@@ -157,9 +157,9 @@ glm::quat FromJoltQuat(const JPH::Quat& q) {
 }
 
 // 沿父链拼接世界矩阵（与编辑器 RenderWorld 的约定一致）。
-glm::mat4 ComputeWorldMatrix(ax::scene::World& world, ax::scene::Entity entity) {
+glm::mat4 ComputeWorldMatrix(stringra::scene::World& world, stringra::scene::Entity entity) {
     glm::mat4 local(1.0f);
-    if (auto* t = entity.Get<ax::scene::TransformComponent>()) {
+    if (auto* t = entity.Get<stringra::scene::TransformComponent>()) {
         local = t->LocalMatrix();
     }
     auto parent = world.GetParent(entity);
@@ -196,7 +196,7 @@ void AppendCircle(std::vector<LineVertex>& out, const glm::vec3& center,
 struct PhysicsSystem::Impl {
     struct BodyRecord {
         JPH::BodyID   id;
-        ax::EntityId   uuid = ax::kInvalidEntityId;
+        stringra::EntityId   uuid = stringra::kInvalidEntityId;
         BodyMotionType motion = BodyMotionType::Static;
         ColliderShape  shape = ColliderShape::Box;
         glm::vec3      halfExtents{0.5f};
@@ -210,7 +210,7 @@ struct PhysicsSystem::Impl {
         glm::quat rotation{1.0f, 0.0f, 0.0f, 0.0f};
     };
 
-    Impl(ax::scene::World& w, const Desc& d)
+    Impl(stringra::scene::World& w, const Desc& d)
         : world(&w), desc(d), jobs(2048) {
         system.Init(4096, 0, 4096, 4096,
                     broadPhaseLayerInterface, objectVsBroadPhaseLayerFilter,
@@ -227,7 +227,7 @@ struct PhysicsSystem::Impl {
         records.clear();
     }
 
-    ax::scene::World* world = nullptr;
+    stringra::scene::World* world = nullptr;
     Desc              desc;
     JoltRuntimeGuard  joltGuard;
     JPH::TempAllocatorImpl tempAllocator{10 * 1024 * 1024};
@@ -237,8 +237,8 @@ struct PhysicsSystem::Impl {
     ObjectLayerPairFilterImpl objectLayerPairFilter;
     JPH::PhysicsSystem system;
 
-    std::unordered_map<ax::EntityId, BodyRecord> records;
-    std::unordered_map<JPH::uint32, ax::EntityId> bodyIndexToUuid;
+    std::unordered_map<stringra::EntityId, BodyRecord> records;
+    std::unordered_map<JPH::uint32, stringra::EntityId> bodyIndexToUuid;
     std::unordered_map<JPH::uint32, bool>         bodySensors;
 
     float accumulator = 0.0f;
@@ -265,9 +265,9 @@ struct PhysicsSystem::Impl {
 // ===========================================================================
 // 公共接口
 // ===========================================================================
-PhysicsSystem::PhysicsSystem(ax::scene::World& world) : PhysicsSystem(world, Desc()) {}
+PhysicsSystem::PhysicsSystem(stringra::scene::World& world) : PhysicsSystem(world, Desc()) {}
 
-PhysicsSystem::PhysicsSystem(ax::scene::World& world, const Desc& desc)
+PhysicsSystem::PhysicsSystem(stringra::scene::World& world, const Desc& desc)
     : impl_(std::make_unique<Impl>(world, desc)) {}
 
 PhysicsSystem::~PhysicsSystem() = default;
@@ -276,17 +276,17 @@ void PhysicsSystem::SyncBodiesFromWorld() {
     auto& impl = *impl_;
     JPH::BodyInterface& bodies = impl.system.GetBodyInterfaceNoLock();
 
-    std::unordered_map<ax::EntityId, bool> seen;
-    auto view = impl.world->Registry().view<ax::scene::RigidBodyComponent,
-                                            ax::scene::ColliderComponent>();
+    std::unordered_map<stringra::EntityId, bool> seen;
+    auto view = impl.world->Registry().view<stringra::scene::RigidBodyComponent,
+                                            stringra::scene::ColliderComponent>();
 
     for (auto handle : view) {
-        const auto& uuidComp = impl.world->Registry().get<ax::scene::UuidComponent>(handle);
-        const ax::EntityId uuid = uuidComp.uuid;
+        const auto& uuidComp = impl.world->Registry().get<stringra::scene::UuidComponent>(handle);
+        const stringra::EntityId uuid = uuidComp.uuid;
         seen[uuid] = true;
 
-        auto* body = impl.world->Registry().try_get<ax::scene::RigidBodyComponent>(handle);
-        auto* collider = impl.world->Registry().try_get<ax::scene::ColliderComponent>(handle);
+        auto* body = impl.world->Registry().try_get<stringra::scene::RigidBodyComponent>(handle);
+        auto* collider = impl.world->Registry().try_get<stringra::scene::ColliderComponent>(handle);
         if (body == nullptr || collider == nullptr) continue;
 
         if (impl.records.find(uuid) != impl.records.end()) {
@@ -295,7 +295,7 @@ void PhysicsSystem::SyncBodiesFromWorld() {
             continue;
         }
 
-        ax::scene::Entity entity{handle, uuid, impl.world};
+        stringra::scene::Entity entity{handle, uuid, impl.world};
         const glm::mat4 m = ComputeWorldMatrix(*impl.world, entity);
         const glm::vec3 scale{ColumnScale(m, 0), ColumnScale(m, 1), ColumnScale(m, 2)};
         const float maxScale = std::max({std::abs(scale.x), std::abs(scale.y), std::abs(scale.z)});
@@ -351,7 +351,7 @@ void PhysicsSystem::SyncBodiesFromWorld() {
 
         const JPH::BodyID id = bodies.CreateAndAddBody(settings, JPH::EActivation::Activate);
         if (id.IsInvalid()) {
-            AX_LOG_ERROR("physics", "failed to create body for entity {}", ax::ToHexId(uuid));
+            STRINGRA_LOG_ERROR("physics", "failed to create body for entity {}", stringra::ToHexId(uuid));
             continue;
         }
 
@@ -398,7 +398,7 @@ void PhysicsSystem::Step(float deltaSeconds) {
 
     const float maxAccumulator = fixed * static_cast<float>(std::max(1, impl.desc.maxSubSteps));
     if (impl.accumulator > maxAccumulator) {
-        AX_LOG_WARN("physics", "delta too large ({:.3f}s), clamping to {} steps",
+        STRINGRA_LOG_WARN("physics", "delta too large ({:.3f}s), clamping to {} steps",
                     deltaSeconds, impl.desc.maxSubSteps);
         impl.accumulator = maxAccumulator;
     }
@@ -439,7 +439,7 @@ void PhysicsSystem::WriteBackTransforms(float alpha) {
         if (record.motion != BodyMotionType::Dynamic) continue;
         auto entity = impl.world->FindByUUID(uuid);
         if (!entity.IsValid()) continue;
-        auto* transform = entity.Get<ax::scene::TransformComponent>();
+        auto* transform = entity.Get<stringra::scene::TransformComponent>();
         if (transform == nullptr) continue;
         transform->position = glm::mix(record.prevPosition, record.position, t);
         transform->rotation = glm::normalize(
@@ -509,7 +509,7 @@ std::vector<LineVertex> PhysicsSystem::BuildDebugLines() const {
     return lines;
 }
 
-RayHit PhysicsSystem::Raycast(const ax::Ray& ray, float maxDistance,
+RayHit PhysicsSystem::Raycast(const stringra::Ray& ray, float maxDistance,
                               bool includeTriggers) const {
     RayHit result;
     if (maxDistance <= 0.0f) return result;
@@ -548,4 +548,4 @@ int PhysicsSystem::StepCount() const { return impl_->stepCount; }
 float PhysicsSystem::Accumulator() const { return impl_->accumulator; }
 float PhysicsSystem::FixedStep() const { return impl_->desc.fixedStep; }
 
-} // namespace ax::physics
+} // namespace stringra::physics

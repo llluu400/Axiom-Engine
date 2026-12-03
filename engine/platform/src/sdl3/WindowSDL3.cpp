@@ -1,6 +1,6 @@
 #include "SdlInternal.h"
 
-namespace ax::sdl3 {
+namespace stringra::sdl3 {
 
 SdlWindow::SdlWindow(SDL_Window* window) : window_(window) {}
 
@@ -66,4 +66,4 @@ NativeWindowHandle SdlWindow::GetNativeHandle() const {
     return handle;
 }
 
-} // namespace ax::sdl3
+} // namespace stringra::sdl3

@@ -1,6 +1,6 @@
-#include "ax/assets/AssetTypes.h"
+#include "stringra/assets/AssetTypes.h"
 
-namespace ax::assets {
+namespace stringra::assets {
 
 TextureAsset MakeMissingTexture() {
     constexpr std::uint32_t kSize = 64;
@@ -25,4 +25,4 @@ TextureAsset MakeMissingTexture() {
     return texture;
 }
 
-} // namespace ax::assets
+} // namespace stringra::assets

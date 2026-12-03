@@ -1,10 +1,10 @@
-#include "ax/core/Time.h"
+#include "stringra/core/Time.h"
 
 #include <algorithm>
 #include <chrono>
 #include <cmath>
 
-namespace ax {
+namespace stringra {
 
 FrameClock::FrameClock() = default;
 
@@ -53,4 +53,4 @@ void FrameClock::Accumulate(double deltaSeconds) {
     }
 }
 
-} // namespace ax
+} // namespace stringra

@@ -1,28 +1,28 @@
-#include "ax/editor_core/BuiltinAssets.h"
-#include "ax/editor_core/CommandStack.h"
-#include "ax/editor_core/ConsoleLogSink.h"
-#include "ax/editor_core/EditorCameraController.h"
-#include "ax/editor_core/EditorCommands.h"
-#include "ax/editor_core/EditorContext.h"
-#include "ax/editor_core/Gizmo.h"
-#include "ax/editor_core/Picking.h"
-#include "ax/editor_core/PieController.h"
-#include "ax/editor_core/Project.h"
-#include "ax/editor_core/Selection.h"
+#include "stringra/editor_core/BuiltinAssets.h"
+#include "stringra/editor_core/CommandStack.h"
+#include "stringra/editor_core/ConsoleLogSink.h"
+#include "stringra/editor_core/EditorCameraController.h"
+#include "stringra/editor_core/EditorCommands.h"
+#include "stringra/editor_core/EditorContext.h"
+#include "stringra/editor_core/Gizmo.h"
+#include "stringra/editor_core/Picking.h"
+#include "stringra/editor_core/PieController.h"
+#include "stringra/editor_core/Project.h"
+#include "stringra/editor_core/Selection.h"
 
-#include "ax/core/Log.h"
-#include "ax/core/Path.h"
-#include "ax/assets/AssetDatabase.h"
-#include "ax/scene/Serialization.h"
-#include "ax/scene/World.h"
-#include "ax/scene/components/AudioSourceComponent.h"
-#include "ax/scene/components/CameraComponent.h"
-#include "ax/scene/components/Hierarchy.h"
-#include "ax/scene/components/LightComponents.h"
-#include "ax/scene/components/LogicModuleComponent.h"
-#include "ax/scene/components/MeshRendererComponent.h"
-#include "ax/scene/components/PhysicsComponents.h"
-#include "ax/scene/components/TransformComponent.h"
+#include "stringra/core/Log.h"
+#include "stringra/core/Path.h"
+#include "stringra/assets/AssetDatabase.h"
+#include "stringra/scene/Serialization.h"
+#include "stringra/scene/World.h"
+#include "stringra/scene/components/AudioSourceComponent.h"
+#include "stringra/scene/components/CameraComponent.h"
+#include "stringra/scene/components/Hierarchy.h"
+#include "stringra/scene/components/LightComponents.h"
+#include "stringra/scene/components/LogicModuleComponent.h"
+#include "stringra/scene/components/MeshRendererComponent.h"
+#include "stringra/scene/components/PhysicsComponents.h"
+#include "stringra/scene/components/TransformComponent.h"
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -56,7 +56,7 @@ void UnsetEnv(const char* name) {
 std::string MakeTempDir(std::string_view name) {
     const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
     const auto dir = std::filesystem::temp_directory_path() /
-                     ("axiom_m4_" + std::string(name) + "_" + std::to_string(stamp));
+                     ("stringra_m4_" + std::string(name) + "_" + std::to_string(stamp));
     std::filesystem::create_directories(dir);
     return dir.string();
 }
@@ -68,7 +68,7 @@ std::string MakeTempDir(std::string_view name) {
 // ===========================================================================
 
 TEST_CASE("Selection: select replaces, add accumulates", "[editor]") {
-    ax::editor::Selection selection;
+    stringra::editor::Selection selection;
     REQUIRE(selection.IsEmpty());
 
     selection.Select(0x11ull);
@@ -90,11 +90,11 @@ TEST_CASE("Selection: select replaces, add accumulates", "[editor]") {
     REQUIRE(selection.Primary() == 0x33ull);
 
     selection.Clear();
-    REQUIRE(selection.Primary() == ax::kInvalidEntityId);
+    REQUIRE(selection.Primary() == stringra::kInvalidEntityId);
 }
 
 TEST_CASE("Selection: toggle adds and removes", "[editor]") {
-    ax::editor::Selection selection;
+    stringra::editor::Selection selection;
     selection.Toggle(0xAAull);
     REQUIRE(selection.IsSelected(0xAAull));
     selection.Toggle(0xAAull);
@@ -107,21 +107,21 @@ TEST_CASE("Selection: toggle adds and removes", "[editor]") {
 
 TEST_CASE("Project: json round-trip", "[editor]") {
     const std::string root = MakeTempDir("project");
-    const std::string filePath = ax::JoinPath(root, "demo.axproject.json");
+    const std::string filePath = stringra::JoinPath(root, "demo.sgrproject.json");
 
-    ax::editor::Project project;
+    stringra::editor::Project project;
     project.SetName("Demo");
-    project.SetDefaultScene("scenes/main.axscene.json");
+    project.SetDefaultScene("scenes/main.sgrscene.json");
 
     auto saveResult = project.Save(filePath);
     REQUIRE(saveResult.ok());
 
-    auto loadResult = ax::editor::Project::Load(filePath);
+    auto loadResult = stringra::editor::Project::Load(filePath);
     REQUIRE(loadResult.ok());
 
     const auto& loaded = loadResult.value();
     REQUIRE(loaded.Name() == "Demo");
-    REQUIRE(loaded.DefaultScene() == "scenes/main.axscene.json");
+    REQUIRE(loaded.DefaultScene() == "scenes/main.sgrscene.json");
     REQUIRE(loaded.RootDirectory() == root);
 
     std::filesystem::remove_all(root);
@@ -129,17 +129,17 @@ TEST_CASE("Project: json round-trip", "[editor]") {
 
 TEST_CASE("Project: resolve rejects path escape", "[editor]") {
     const std::string root = MakeTempDir("resolve");
-    const std::string filePath = ax::JoinPath(root, "demo.axproject.json");
+    const std::string filePath = stringra::JoinPath(root, "demo.sgrproject.json");
 
-    ax::editor::Project project;
+    stringra::editor::Project project;
     REQUIRE(project.Save(filePath).ok());
-    auto loadResult = ax::editor::Project::Load(filePath);
+    auto loadResult = stringra::editor::Project::Load(filePath);
     REQUIRE(loadResult.ok());
 
     const auto& loaded = loadResult.value();
-    auto inside = loaded.Resolve("scenes/main.axscene.json");
+    auto inside = loaded.Resolve("scenes/main.sgrscene.json");
     REQUIRE(inside.ok());
-    REQUIRE(ax::NormalizePath(inside.value()).starts_with(root));
+    REQUIRE(stringra::NormalizePath(inside.value()).starts_with(root));
 
     auto escape = loaded.Resolve("../outside.json");
     REQUIRE_FALSE(escape.ok());
@@ -149,21 +149,21 @@ TEST_CASE("Project: resolve rejects path escape", "[editor]") {
 
 TEST_CASE("Project: recent projects accumulate and deduplicate", "[editor]") {
     const std::string configDir = MakeTempDir("config");
-    const std::string oldConfig = ax::editor::paths::ConfigDirectory();
+    const std::string oldConfig = stringra::editor::paths::ConfigDirectory();
 
-    SetEnv("AX_EDITOR_CONFIG_DIR", configDir.c_str());
-    const auto pathA = ax::JoinPath(configDir, "a.axproject.json");
-    const auto pathB = ax::JoinPath(configDir, "b.axproject.json");
+    SetEnv("STRINGRA_EDITOR_CONFIG_DIR", configDir.c_str());
+    const auto pathA = stringra::JoinPath(configDir, "a.sgrproject.json");
+    const auto pathB = stringra::JoinPath(configDir, "b.sgrproject.json");
 
-    REQUIRE(ax::editor::PushRecentProject(pathA).ok());
-    REQUIRE(ax::editor::PushRecentProject(pathB).ok());
-    REQUIRE(ax::editor::PushRecentProject(pathA).ok());
+    REQUIRE(stringra::editor::PushRecentProject(pathA).ok());
+    REQUIRE(stringra::editor::PushRecentProject(pathB).ok());
+    REQUIRE(stringra::editor::PushRecentProject(pathA).ok());
 
-    const auto recent = ax::editor::LoadRecentProjects();
+    const auto recent = stringra::editor::LoadRecentProjects();
     REQUIRE(recent.size() == 2);
-    REQUIRE(recent.front() == ax::NormalizePath(pathA));
+    REQUIRE(recent.front() == stringra::NormalizePath(pathA));
 
-    UnsetEnv("AX_EDITOR_CONFIG_DIR");
+    UnsetEnv("STRINGRA_EDITOR_CONFIG_DIR");
     (void)oldConfig;
     std::filesystem::remove_all(configDir);
 }
@@ -172,13 +172,13 @@ TEST_CASE("Project: recent projects accumulate and deduplicate", "[editor]") {
 // Paths
 // ===========================================================================
 
-TEST_CASE("Paths: AX_EDITOR_INI overrides layout ini path", "[editor]") {
+TEST_CASE("Paths: STRINGRA_EDITOR_INI overrides layout ini path", "[editor]") {
     const std::string overridePath = MakeTempDir("ini") + "/custom_layout.ini";
-    SetEnv("AX_EDITOR_INI", overridePath.c_str());
-    REQUIRE(ax::editor::paths::LayoutIniPath() == overridePath);
-    UnsetEnv("AX_EDITOR_INI");
+    SetEnv("STRINGRA_EDITOR_INI", overridePath.c_str());
+    REQUIRE(stringra::editor::paths::LayoutIniPath() == overridePath);
+    UnsetEnv("STRINGRA_EDITOR_INI");
 
-    const auto fallback = ax::editor::paths::LayoutIniPath();
+    const auto fallback = stringra::editor::paths::LayoutIniPath();
     REQUIRE_FALSE(fallback.empty());
     REQUIRE(fallback.find("editor_layout.ini") != std::string::npos);
 }
@@ -188,33 +188,33 @@ TEST_CASE("Paths: AX_EDITOR_INI overrides layout ini path", "[editor]") {
 // ===========================================================================
 
 TEST_CASE("ConsoleLogSink: stores entries and filters by level", "[editor]") {
-    ax::editor::ConsoleLogSink sink;
+    stringra::editor::ConsoleLogSink sink;
 
-    ax::LogEntry info;
-    info.level    = ax::LogLevel::Info;
+    stringra::LogEntry info;
+    info.level    = stringra::LogLevel::Info;
     info.category = "test";
     info.message  = "hello";
     sink.Write(info);
 
-    ax::LogEntry warn = info;
-    warn.level   = ax::LogLevel::Warn;
+    stringra::LogEntry warn = info;
+    warn.level   = stringra::LogLevel::Warn;
     warn.message = "careful";
     sink.Write(warn);
 
     REQUIRE(sink.Snapshot().size() == 2);
     REQUIRE(sink.SnapshotFiltered().size() == 2);
 
-    sink.SetLevelFilter(ax::LogLevel::Warn);
+    sink.SetLevelFilter(stringra::LogLevel::Warn);
     const auto filtered = sink.SnapshotFiltered();
     REQUIRE(filtered.size() == 1);
     REQUIRE(filtered.front().message == "careful");
 }
 
 TEST_CASE("ConsoleLogSink: filters by category", "[editor]") {
-    ax::editor::ConsoleLogSink sink;
+    stringra::editor::ConsoleLogSink sink;
 
-    ax::LogEntry entry;
-    entry.level = ax::LogLevel::Info;
+    stringra::LogEntry entry;
+    entry.level = stringra::LogLevel::Info;
     entry.category = "render";
     entry.message = "draw";
     sink.Write(entry);
@@ -229,24 +229,24 @@ TEST_CASE("ConsoleLogSink: filters by category", "[editor]") {
 }
 
 TEST_CASE("ConsoleLogSink: ring buffer caps at kMaxEntries", "[editor]") {
-    ax::editor::ConsoleLogSink sink;
+    stringra::editor::ConsoleLogSink sink;
 
-    ax::LogEntry entry;
-    entry.level = ax::LogLevel::Info;
+    stringra::LogEntry entry;
+    entry.level = stringra::LogLevel::Info;
     entry.category = "spam";
-    for (std::size_t i = 0; i < ax::editor::ConsoleLogSink::kMaxEntries + 100; ++i) {
+    for (std::size_t i = 0; i < stringra::editor::ConsoleLogSink::kMaxEntries + 100; ++i) {
         entry.message = "line " + std::to_string(i);
         sink.Write(entry);
     }
 
     const auto snapshot = sink.Snapshot();
-    REQUIRE(snapshot.size() == ax::editor::ConsoleLogSink::kMaxEntries);
+    REQUIRE(snapshot.size() == stringra::editor::ConsoleLogSink::kMaxEntries);
     // 最早的 100 条已被丢弃
     REQUIRE(snapshot.front().message == "line 100");
 }
 
 TEST_CASE("ConsoleLogSink: concurrent writes stay consistent", "[editor]") {
-    ax::editor::ConsoleLogSink sink;
+    stringra::editor::ConsoleLogSink sink;
 
     constexpr int kThreads = 4;
     constexpr int kPerThread = 250;
@@ -254,8 +254,8 @@ TEST_CASE("ConsoleLogSink: concurrent writes stay consistent", "[editor]") {
     workers.reserve(kThreads);
     for (int t = 0; t < kThreads; ++t) {
         workers.emplace_back([&sink, t] {
-            ax::LogEntry entry;
-            entry.level = ax::LogLevel::Info;
+            stringra::LogEntry entry;
+            entry.level = stringra::LogLevel::Info;
             entry.category = "thread";
             for (int i = 0; i < kPerThread; ++i) {
                 entry.message = std::to_string(t) + ":" + std::to_string(i);
@@ -275,24 +275,24 @@ TEST_CASE("ConsoleLogSink: concurrent writes stay consistent", "[editor]") {
 // ===========================================================================
 
 TEST_CASE("Camera: pitch clamps to +-89 degrees", "[editor]") {
-    ax::editor::EditorCameraController camera;
+    stringra::editor::EditorCameraController camera;
 
-    ax::editor::CameraInputState input;
+    stringra::editor::CameraInputState input;
     input.leftMouseDown = true;
     input.altDown = true;
     input.mouseDeltaY = -10000.0f;
     camera.OnInput(input, 0.016f);
-    REQUIRE(camera.PitchDeg() <= ax::editor::EditorCameraController::kMaxPitchDeg);
-    REQUIRE(camera.PitchDeg() >= ax::editor::EditorCameraController::kMinPitchDeg);
+    REQUIRE(camera.PitchDeg() <= stringra::editor::EditorCameraController::kMaxPitchDeg);
+    REQUIRE(camera.PitchDeg() >= stringra::editor::EditorCameraController::kMinPitchDeg);
 
     input.mouseDeltaY = 10000.0f;
     camera.OnInput(input, 0.016f);
-    REQUIRE(camera.PitchDeg() >= ax::editor::EditorCameraController::kMinPitchDeg);
-    REQUIRE(camera.PitchDeg() <= ax::editor::EditorCameraController::kMaxPitchDeg);
+    REQUIRE(camera.PitchDeg() >= stringra::editor::EditorCameraController::kMinPitchDeg);
+    REQUIRE(camera.PitchDeg() <= stringra::editor::EditorCameraController::kMaxPitchDeg);
 }
 
 TEST_CASE("Camera: forward matches yaw and pitch", "[editor]") {
-    ax::editor::EditorCameraController camera;
+    stringra::editor::EditorCameraController camera;
     camera.SetAngles(0.0f, 0.0f);
     const glm::vec3 forward = camera.Forward();
     REQUIRE(std::abs(forward.x) < 1e-5f);
@@ -306,13 +306,13 @@ TEST_CASE("Camera: forward matches yaw and pitch", "[editor]") {
 }
 
 TEST_CASE("Camera: W moves along forward direction", "[editor]") {
-    ax::editor::EditorCameraController camera;
+    stringra::editor::EditorCameraController camera;
     camera.SetAngles(0.0f, 0.0f);
     camera.SetOrbitTarget(glm::vec3(0.0f));
 
     const glm::vec3 before = camera.Position();
 
-    ax::editor::CameraInputState input;
+    stringra::editor::CameraInputState input;
     input.rightMouseDown = true;
     input.keyW = true;
     camera.OnInput(input, 0.1f);
@@ -323,30 +323,30 @@ TEST_CASE("Camera: W moves along forward direction", "[editor]") {
 }
 
 TEST_CASE("Camera: focus sets distance from bounds radius", "[editor]") {
-    ax::editor::EditorCameraController camera;
+    stringra::editor::EditorCameraController camera;
 
-    ax::editor::Aabb bounds;
+    stringra::editor::Aabb bounds;
     bounds.min = glm::vec3(-4.0f, 0.0f, -4.0f);
     bounds.max = glm::vec3(4.0f, 2.0f, 4.0f);
     camera.FocusOn(bounds);
 
     REQUIRE(camera.FocusTarget() == glm::vec3(0.0f, 1.0f, 0.0f));
-    REQUIRE(camera.Distance() >= ax::editor::EditorCameraController::kMinDistance);
-    REQUIRE(camera.Distance() <= ax::editor::EditorCameraController::kMaxDistance);
+    REQUIRE(camera.Distance() >= stringra::editor::EditorCameraController::kMinDistance);
+    REQUIRE(camera.Distance() <= stringra::editor::EditorCameraController::kMaxDistance);
 }
 
 TEST_CASE("Camera: scroll zoom changes distance within limits", "[editor]") {
-    ax::editor::EditorCameraController camera;
+    stringra::editor::EditorCameraController camera;
     camera.SetDistance(10.0f);
 
-    ax::editor::CameraInputState input;
+    stringra::editor::CameraInputState input;
     input.scrollDelta = 3.0f;   // 向上滚 → 拉近
     camera.OnInput(input, 0.016f);
     REQUIRE(camera.Distance() < 10.0f);
 
     input.scrollDelta = -30.0f; // 向下滚 → 拉远但受限
     camera.OnInput(input, 0.016f);
-    REQUIRE(camera.Distance() <= ax::editor::EditorCameraController::kMaxDistance);
+    REQUIRE(camera.Distance() <= stringra::editor::EditorCameraController::kMaxDistance);
 }
 
 // ===========================================================================
@@ -354,16 +354,16 @@ TEST_CASE("Camera: scroll zoom changes distance within limits", "[editor]") {
 // ===========================================================================
 
 TEST_CASE("BuiltinAssets: catalog ids are unique and meshes non-empty", "[editor]") {
-    const auto& catalog = ax::editor::BuiltinMeshCatalog();
+    const auto& catalog = stringra::editor::BuiltinMeshCatalog();
     REQUIRE(catalog.size() == 4);
 
-    std::set<ax::EntityId> ids;
+    std::set<stringra::EntityId> ids;
     for (const auto& info : catalog) {
         ids.insert(info.id);
-        REQUIRE(info.id != ax::kInvalidEntityId);
+        REQUIRE(info.id != stringra::kInvalidEntityId);
         REQUIRE_FALSE(info.name.empty());
 
-        const auto mesh = ax::editor::BuildBuiltinMesh(info.id);
+        const auto mesh = stringra::editor::BuildBuiltinMesh(info.id);
         REQUIRE_FALSE(mesh.vertices.empty());
         REQUIRE_FALSE(mesh.indices.empty());
     }
@@ -371,11 +371,11 @@ TEST_CASE("BuiltinAssets: catalog ids are unique and meshes non-empty", "[editor
 }
 
 TEST_CASE("BuiltinAssets: lookup by name and id agree", "[editor]") {
-    const auto* cube = ax::editor::FindBuiltinMesh("Cube");
+    const auto* cube = stringra::editor::FindBuiltinMesh("Cube");
     REQUIRE(cube != nullptr);
-    REQUIRE(ax::editor::FindBuiltinMeshById(cube->id) == cube);
-    REQUIRE(ax::editor::FindBuiltinMesh("Unknown") == nullptr);
-    REQUIRE(ax::editor::FindBuiltinMeshById(ax::kInvalidEntityId) == nullptr);
+    REQUIRE(stringra::editor::FindBuiltinMeshById(cube->id) == cube);
+    REQUIRE(stringra::editor::FindBuiltinMesh("Unknown") == nullptr);
+    REQUIRE(stringra::editor::FindBuiltinMeshById(stringra::kInvalidEntityId) == nullptr);
 }
 
 // ===========================================================================
@@ -385,26 +385,26 @@ TEST_CASE("BuiltinAssets: lookup by name and id agree", "[editor]") {
 namespace {
 
 struct PickFixture {
-    ax::scene::World                                   world;
-    std::unordered_map<ax::EntityId, ax::render::Mesh> meshes;
-    ax::editor::PickMeshLookup                         lookup;
+    stringra::scene::World                                   world;
+    std::unordered_map<stringra::EntityId, stringra::render::Mesh> meshes;
+    stringra::editor::PickMeshLookup                         lookup;
 
     PickFixture() {
-        const auto* cube = ax::editor::FindBuiltinMesh("Cube");
+        const auto* cube = stringra::editor::FindBuiltinMesh("Cube");
         REQUIRE(cube != nullptr);
-        meshes[cube->id] = ax::editor::BuildBuiltinMesh(cube->id);
-        lookup = [this](ax::EntityId id) -> const ax::render::Mesh* {
+        meshes[cube->id] = stringra::editor::BuildBuiltinMesh(cube->id);
+        lookup = [this](stringra::EntityId id) -> const stringra::render::Mesh* {
             auto it = meshes.find(id);
             return it == meshes.end() ? nullptr : &it->second;
         };
     }
 
-    ax::scene::Entity AddCube(const glm::vec3& position) {
-        const auto* cube = ax::editor::FindBuiltinMesh("Cube");
+    stringra::scene::Entity AddCube(const glm::vec3& position) {
+        const auto* cube = stringra::editor::FindBuiltinMesh("Cube");
         auto entity = world.CreateEntity("Cube");
-        auto& transform = entity.Add<ax::scene::TransformComponent>();
+        auto& transform = entity.Add<stringra::scene::TransformComponent>();
         transform.position = position;
-        auto& renderer = entity.Add<ax::scene::MeshRendererComponent>();
+        auto& renderer = entity.Add<stringra::scene::MeshRendererComponent>();
         renderer.meshUuid     = cube->id;
         renderer.materialUuid = cube->id;
         return entity;
@@ -414,12 +414,12 @@ struct PickFixture {
 } // namespace
 
 TEST_CASE("Picking: center screen ray points forward", "[editor][picking]") {
-    ax::render::Camera camera;
+    stringra::render::Camera camera;
     camera.position = glm::vec3(0.0f, 0.0f, 5.0f);
     camera.pitchDeg = 0.0f;
     camera.yawDeg   = 0.0f;
 
-    const auto ray = ax::editor::MakePickRay(camera, 16.0f / 9.0f, 800.0f, 450.0f, 1600.0f, 900.0f);
+    const auto ray = stringra::editor::MakePickRay(camera, 16.0f / 9.0f, 800.0f, 450.0f, 1600.0f, 900.0f);
     REQUIRE(glm::length(ray.direction - glm::vec3(0.0f, 0.0f, -1.0f)) < 1e-4f);
     REQUIRE(glm::length(ray.origin - camera.position) < 1e-4f);
 }
@@ -429,8 +429,8 @@ TEST_CASE("Picking: ray hits nearest cube", "[editor][picking]") {
     auto near = fixture.AddCube(glm::vec3(0.0f, 0.0f, 0.0f));
     auto far  = fixture.AddCube(glm::vec3(0.0f, 0.0f, -3.0f));
 
-    const ax::editor::PickRay ray{glm::vec3(0.0f, 0.0f, 5.0f), glm::vec3(0.0f, 0.0f, -1.0f)};
-    const auto hit = ax::editor::PickEntity(fixture.world, ray, fixture.lookup);
+    const stringra::editor::PickRay ray{glm::vec3(0.0f, 0.0f, 5.0f), glm::vec3(0.0f, 0.0f, -1.0f)};
+    const auto hit = stringra::editor::PickEntity(fixture.world, ray, fixture.lookup);
     REQUIRE(hit.has_value());
     REQUIRE(hit->entity == near.uuid);
     REQUIRE(std::abs(hit->distance - 4.5f) < 1e-3f);
@@ -443,17 +443,17 @@ TEST_CASE("Picking: ray miss returns nullopt", "[editor][picking]") {
     PickFixture fixture;
     fixture.AddCube(glm::vec3(0.0f, 0.0f, 0.0f));
 
-    const ax::editor::PickRay ray{glm::vec3(3.0f, 0.0f, 5.0f), glm::vec3(0.0f, 0.0f, -1.0f)};
-    REQUIRE_FALSE(ax::editor::PickEntity(fixture.world, ray, fixture.lookup).has_value());
+    const stringra::editor::PickRay ray{glm::vec3(3.0f, 0.0f, 5.0f), glm::vec3(0.0f, 0.0f, -1.0f)};
+    REQUIRE_FALSE(stringra::editor::PickEntity(fixture.world, ray, fixture.lookup).has_value());
 }
 
 TEST_CASE("Picking: non-mesh entities are skipped", "[editor][picking]") {
-    ax::scene::World world;
+    stringra::scene::World world;
     auto empty = world.CreateEntity("Empty");
-    empty.Add<ax::scene::TransformComponent>();
+    empty.Add<stringra::scene::TransformComponent>();
 
-    const ax::editor::PickRay ray{glm::vec3(0.0f, 0.0f, 5.0f), glm::vec3(0.0f, 0.0f, -1.0f)};
-    REQUIRE_FALSE(ax::editor::PickEntity(world, ray, nullptr, 0.0f).has_value());
+    const stringra::editor::PickRay ray{glm::vec3(0.0f, 0.0f, 5.0f), glm::vec3(0.0f, 0.0f, -1.0f)};
+    REQUIRE_FALSE(stringra::editor::PickEntity(world, ray, nullptr, 0.0f).has_value());
 }
 
 TEST_CASE("Picking: screen rect selects visible cubes", "[editor][picking]") {
@@ -461,17 +461,17 @@ TEST_CASE("Picking: screen rect selects visible cubes", "[editor][picking]") {
     fixture.AddCube(glm::vec3(-1.0f, 0.0f, 0.0f));
     fixture.AddCube(glm::vec3(1.0f, 0.0f, 0.0f));
 
-    ax::render::Camera camera;
+    stringra::render::Camera camera;
     camera.position = glm::vec3(0.0f, 0.0f, 5.0f);
     camera.pitchDeg = 0.0f;
     camera.yawDeg   = 0.0f;
 
-    const auto all = ax::editor::PickEntitiesInScreenRect(
+    const auto all = stringra::editor::PickEntitiesInScreenRect(
         fixture.world, camera, 1.0f, 0.0f, 0.0f, 400.0f, 400.0f, 400.0f, 400.0f,
         fixture.lookup);
     REQUIRE(all.size() == 2);
 
-    const auto none = ax::editor::PickEntitiesInScreenRect(
+    const auto none = stringra::editor::PickEntitiesInScreenRect(
         fixture.world, camera, 1.0f, 0.0f, 380.0f, 40.0f, 400.0f, 400.0f, 400.0f,
         fixture.lookup);
     REQUIRE(none.empty());
@@ -482,41 +482,41 @@ TEST_CASE("Picking: screen rect selects visible cubes", "[editor][picking]") {
 // ===========================================================================
 
 TEST_CASE("Hierarchy: reparent keeps world transform", "[editor][hierarchy]") {
-    ax::scene::World world;
+    stringra::scene::World world;
 
     auto oldParent = world.CreateEntity("OldParent");
-    auto& oldTransform = oldParent.Add<ax::scene::TransformComponent>();
+    auto& oldTransform = oldParent.Add<stringra::scene::TransformComponent>();
     oldTransform.position = glm::vec3(1.0f, 2.0f, 3.0f);
     oldTransform.rotation = glm::quat(glm::radians(glm::vec3(0.0f, 45.0f, 0.0f)));
 
     auto child = world.CreateEntity("Child");
-    auto& childTransform = child.Add<ax::scene::TransformComponent>();
+    auto& childTransform = child.Add<stringra::scene::TransformComponent>();
     childTransform.position = glm::vec3(0.5f, -1.0f, 2.0f);
     childTransform.scale    = glm::vec3(2.0f, 3.0f, 0.5f);
     world.SetParent(child, oldParent);
 
     auto newParent = world.CreateEntity("NewParent");
-    auto& newTransform = newParent.Add<ax::scene::TransformComponent>();
+    auto& newTransform = newParent.Add<stringra::scene::TransformComponent>();
     newTransform.position = glm::vec3(-4.0f, 1.0f, 0.5f);
     newTransform.rotation = glm::quat(glm::radians(glm::vec3(10.0f, -20.0f, 30.0f)));
 
-    const glm::mat4 before         = ax::editor::ComputeEntityWorldMatrix(world, child);
-    const glm::mat4 newParentWorld = ax::editor::ComputeEntityWorldMatrix(world, newParent);
-    const glm::mat4 local          = ax::editor::ComputeLocalMatrixUnderParent(before, newParentWorld);
+    const glm::mat4 before         = stringra::editor::ComputeEntityWorldMatrix(world, child);
+    const glm::mat4 newParentWorld = stringra::editor::ComputeEntityWorldMatrix(world, newParent);
+    const glm::mat4 local          = stringra::editor::ComputeLocalMatrixUnderParent(before, newParentWorld);
 
     world.SetParent(child, newParent);
 
     glm::vec3 position(0.0f);
     glm::quat rotation(1.0f, 0.0f, 0.0f, 0.0f);
     glm::vec3 scale(1.0f);
-    REQUIRE(ax::editor::DecomposeTRS(local, position, rotation, scale));
-    auto* transform = child.Get<ax::scene::TransformComponent>();
+    REQUIRE(stringra::editor::DecomposeTRS(local, position, rotation, scale));
+    auto* transform = child.Get<stringra::scene::TransformComponent>();
     REQUIRE(transform != nullptr);
     transform->position = position;
     transform->rotation = rotation;
     transform->scale    = scale;
 
-    const glm::mat4 after = ax::editor::ComputeEntityWorldMatrix(world, child);
+    const glm::mat4 after = stringra::editor::ComputeEntityWorldMatrix(world, child);
     for (int column = 0; column < 4; ++column) {
         for (int row = 0; row < 4; ++row) {
             REQUIRE(std::abs(after[column][row] - before[column][row]) < 1e-4f);
@@ -525,33 +525,33 @@ TEST_CASE("Hierarchy: reparent keeps world transform", "[editor][hierarchy]") {
 }
 
 TEST_CASE("Hierarchy: unparent keeps world transform", "[editor][hierarchy]") {
-    ax::scene::World world;
+    stringra::scene::World world;
 
     auto parent = world.CreateEntity("Parent");
-    auto& parentTransform = parent.Add<ax::scene::TransformComponent>();
+    auto& parentTransform = parent.Add<stringra::scene::TransformComponent>();
     parentTransform.position = glm::vec3(2.0f, 10.0f, -1.0f);
     parentTransform.rotation = glm::quat(glm::radians(glm::vec3(0.0f, 90.0f, 0.0f)));
 
     auto child = world.CreateEntity("Child");
-    child.Add<ax::scene::TransformComponent>();
+    child.Add<stringra::scene::TransformComponent>();
     world.SetParent(child, parent);
 
-    const glm::mat4 before = ax::editor::ComputeEntityWorldMatrix(world, child);
-    const glm::mat4 local  = ax::editor::ComputeLocalMatrixUnderParent(before, glm::mat4(1.0f));
+    const glm::mat4 before = stringra::editor::ComputeEntityWorldMatrix(world, child);
+    const glm::mat4 local  = stringra::editor::ComputeLocalMatrixUnderParent(before, glm::mat4(1.0f));
 
     world.DetachFromParent(child);
 
     glm::vec3 position(0.0f);
     glm::quat rotation(1.0f, 0.0f, 0.0f, 0.0f);
     glm::vec3 scale(1.0f);
-    REQUIRE(ax::editor::DecomposeTRS(local, position, rotation, scale));
-    auto* transform = child.Get<ax::scene::TransformComponent>();
+    REQUIRE(stringra::editor::DecomposeTRS(local, position, rotation, scale));
+    auto* transform = child.Get<stringra::scene::TransformComponent>();
     REQUIRE(transform != nullptr);
     transform->position = position;
     transform->rotation = rotation;
     transform->scale    = scale;
 
-    const glm::mat4 after = ax::editor::ComputeEntityWorldMatrix(world, child);
+    const glm::mat4 after = stringra::editor::ComputeEntityWorldMatrix(world, child);
     for (int column = 0; column < 4; ++column) {
         for (int row = 0; row < 4; ++row) {
             REQUIRE(std::abs(after[column][row] - before[column][row]) < 1e-4f);
@@ -565,7 +565,7 @@ TEST_CASE("Hierarchy: singular local matrix is rejected", "[editor][hierarchy]")
     glm::vec3 position(0.0f);
     glm::quat rotation(1.0f, 0.0f, 0.0f, 0.0f);
     glm::vec3 scale(1.0f);
-    REQUIRE_FALSE(ax::editor::DecomposeTRS(zeroScale, position, rotation, scale));
+    REQUIRE_FALSE(stringra::editor::DecomposeTRS(zeroScale, position, rotation, scale));
 }
 
 // ===========================================================================
@@ -574,36 +574,36 @@ TEST_CASE("Hierarchy: singular local matrix is rejected", "[editor][hierarchy]")
 
 TEST_CASE("Sample project and scene load", "[editor][sample]") {
     const std::string projectPath =
-        ax::JoinPath(AX_SOURCE_DIR, "samples/minimal/minimal.axproject.json");
+        stringra::JoinPath(STRINGRA_SOURCE_DIR, "samples/minimal/minimal.sgrproject.json");
 
-    auto projectResult = ax::editor::Project::Load(projectPath);
+    auto projectResult = stringra::editor::Project::Load(projectPath);
     REQUIRE(projectResult.ok());
     const auto& project = projectResult.value();
-    REQUIRE(project.Name() == "Axiom Minimal");
-    REQUIRE(project.DefaultScene() == "scenes/main.axscene.json");
+    REQUIRE(project.Name() == "Stringra Minimal");
+    REQUIRE(project.DefaultScene() == "scenes/main.sgrscene.json");
 
     auto scenePathResult = project.Resolve(project.DefaultScene());
     REQUIRE(scenePathResult.ok());
 
-    ax::scene::World world;
-    REQUIRE(ax::scene::LoadScene(world, scenePathResult.value()).ok());
+    stringra::scene::World world;
+    REQUIRE(stringra::scene::LoadScene(world, scenePathResult.value()).ok());
     REQUIRE(world.EntityCount() == 7);
 
-    REQUIRE(world.Registry().view<ax::scene::DirectionalLightComponent>().size() == 1);
-    REQUIRE(world.Registry().view<ax::scene::PointLightComponent>().size() == 1);
-    REQUIRE(world.Registry().view<ax::scene::MeshRendererComponent>().size() == 4);
+    REQUIRE(world.Registry().view<stringra::scene::DirectionalLightComponent>().size() == 1);
+    REQUIRE(world.Registry().view<stringra::scene::PointLightComponent>().size() == 1);
+    REQUIRE(world.Registry().view<stringra::scene::MeshRendererComponent>().size() == 4);
 
     // M7：示例场景同时覆盖物理、音频监听与逻辑模块。
-    REQUIRE(world.Registry().view<ax::scene::RigidBodyComponent>().size() == 3);
-    REQUIRE(world.Registry().view<ax::scene::ColliderComponent>().size() == 3);
-    REQUIRE(world.Registry().view<ax::scene::AudioListenerComponent>().size() == 1);
-    REQUIRE(world.Registry().view<ax::scene::LogicModuleComponent>().size() == 1);
+    REQUIRE(world.Registry().view<stringra::scene::RigidBodyComponent>().size() == 3);
+    REQUIRE(world.Registry().view<stringra::scene::ColliderComponent>().size() == 3);
+    REQUIRE(world.Registry().view<stringra::scene::AudioListenerComponent>().size() == 1);
+    REQUIRE(world.Registry().view<stringra::scene::LogicModuleComponent>().size() == 1);
 
     // 内置网格 UUID 必须能在目录中找到，否则渲染会回退
-    for (auto handle : world.Registry().view<ax::scene::MeshRendererComponent>()) {
-        const auto* mr = world.Registry().try_get<ax::scene::MeshRendererComponent>(handle);
+    for (auto handle : world.Registry().view<stringra::scene::MeshRendererComponent>()) {
+        const auto* mr = world.Registry().try_get<stringra::scene::MeshRendererComponent>(handle);
         REQUIRE(mr != nullptr);
-        REQUIRE(ax::editor::FindBuiltinMeshById(mr->meshUuid) != nullptr);
+        REQUIRE(stringra::editor::FindBuiltinMeshById(mr->meshUuid) != nullptr);
     }
 }
 
@@ -613,35 +613,35 @@ TEST_CASE("Sample project and scene load", "[editor][sample]") {
 
 TEST_CASE("Hello scene loads with physics, audio and logic", "[editor][sample][m8]") {
     const std::string projectPath =
-        ax::JoinPath(AX_SOURCE_DIR, "samples/hello_scene/hello_scene.axproj");
+        stringra::JoinPath(STRINGRA_SOURCE_DIR, "samples/hello_scene/hello_scene.sgrproj");
 
-    auto projectResult = ax::editor::Project::Load(projectPath);
+    auto projectResult = stringra::editor::Project::Load(projectPath);
     REQUIRE(projectResult.ok());
     const auto& project = projectResult.value();
-    REQUIRE(project.Name() == "Axiom Hello Scene");
+    REQUIRE(project.Name() == "Stringra Hello Scene");
 
     auto scenePathResult = project.Resolve(project.DefaultScene());
     REQUIRE(scenePathResult.ok());
 
-    ax::scene::World world;
-    REQUIRE(ax::scene::LoadScene(world, scenePathResult.value()).ok());
+    stringra::scene::World world;
+    REQUIRE(stringra::scene::LoadScene(world, scenePathResult.value()).ok());
     REQUIRE(world.EntityCount() == 13);
 
-    REQUIRE(world.Registry().view<ax::scene::DirectionalLightComponent>().size() == 1);
-    REQUIRE(world.Registry().view<ax::scene::PointLightComponent>().size() == 1);
-    REQUIRE(world.Registry().view<ax::scene::CameraComponent>().size() == 1);
-    REQUIRE(world.Registry().view<ax::scene::RigidBodyComponent>().size() == 8);
-    REQUIRE(world.Registry().view<ax::scene::ColliderComponent>().size() == 8);
-    REQUIRE(world.Registry().view<ax::scene::AudioSourceComponent>().size() == 1);
-    REQUIRE(world.Registry().view<ax::scene::AudioListenerComponent>().size() == 1);
-    REQUIRE(world.Registry().view<ax::scene::LogicModuleComponent>().size() == 1);
+    REQUIRE(world.Registry().view<stringra::scene::DirectionalLightComponent>().size() == 1);
+    REQUIRE(world.Registry().view<stringra::scene::PointLightComponent>().size() == 1);
+    REQUIRE(world.Registry().view<stringra::scene::CameraComponent>().size() == 1);
+    REQUIRE(world.Registry().view<stringra::scene::RigidBodyComponent>().size() == 8);
+    REQUIRE(world.Registry().view<stringra::scene::ColliderComponent>().size() == 8);
+    REQUIRE(world.Registry().view<stringra::scene::AudioSourceComponent>().size() == 1);
+    REQUIRE(world.Registry().view<stringra::scene::AudioListenerComponent>().size() == 1);
+    REQUIRE(world.Registry().view<stringra::scene::LogicModuleComponent>().size() == 1);
 
     // 贴图材质与音频资产必须在 .meta 中声明为项目资产。
-    ax::AssetDatabase assets;
+    stringra::AssetDatabase assets;
     assets.SetProjectRoot(project.RootDirectory());
     REQUIRE(assets.Rescan().ok());
     REQUIRE(assets.FindByPath("assets/textures/checker.png").has_value());
-    REQUIRE(assets.FindByPath("assets/materials/checker.axmat").has_value());
+    REQUIRE(assets.FindByPath("assets/materials/checker.sgrmat").has_value());
     REQUIRE(assets.FindByPath("assets/audio/tone.wav").has_value());
     REQUIRE(assets.Find(0xc100000000000002ull) != nullptr);
 }
@@ -652,19 +652,19 @@ TEST_CASE("Hello scene loads with physics, audio and logic", "[editor][sample][m
 
 TEST_CASE("Perf fixture loads 500 entities with ~1M triangles", "[editor][perf][m8]") {
     const std::string projectPath =
-        ax::JoinPath(AX_SOURCE_DIR, "tests/fixtures/perf.axproj");
-    auto projectResult = ax::editor::Project::Load(projectPath);
+        stringra::JoinPath(STRINGRA_SOURCE_DIR, "tests/fixtures/perf.sgrproj");
+    auto projectResult = stringra::editor::Project::Load(projectPath);
     REQUIRE(projectResult.ok());
 
-    auto scenePath = projectResult.value().Resolve("scenes/perf_500.axscene.json");
+    auto scenePath = projectResult.value().Resolve("scenes/perf_500.sgrscene.json");
     REQUIRE(scenePath.ok());
 
-    ax::scene::World world;
-    REQUIRE(ax::scene::LoadScene(world, scenePath.value()).ok());
+    stringra::scene::World world;
+    REQUIRE(stringra::scene::LoadScene(world, scenePath.value()).ok());
     REQUIRE(world.EntityCount() == 506);
-    REQUIRE(world.Registry().view<ax::scene::MeshRendererComponent>().size() == 500);
-    REQUIRE(world.Registry().view<ax::scene::DirectionalLightComponent>().size() == 1);
-    REQUIRE(world.Registry().view<ax::scene::PointLightComponent>().size() == 4);
+    REQUIRE(world.Registry().view<stringra::scene::MeshRendererComponent>().size() == 500);
+    REQUIRE(world.Registry().view<stringra::scene::DirectionalLightComponent>().size() == 1);
+    REQUIRE(world.Registry().view<stringra::scene::PointLightComponent>().size() == 4);
 }
 
 // ===========================================================================
@@ -674,10 +674,10 @@ TEST_CASE("Perf fixture loads 500 entities with ~1M triangles", "[editor][perf][
 namespace {
 
 struct CommandFixture {
-    ax::scene::World                world;
-    ax::editor::Selection           selection;
-    ax::editor::CommandStack        commands;
-    ax::editor::EditorContext       ctx;
+    stringra::scene::World                world;
+    stringra::editor::Selection           selection;
+    stringra::editor::CommandStack        commands;
+    stringra::editor::EditorContext       ctx;
 
     CommandFixture() {
         ctx.editorWorld = &world;
@@ -686,14 +686,14 @@ struct CommandFixture {
     }
 };
 
-class CountingCommand final : public ax::editor::ICommand {
+class CountingCommand final : public stringra::editor::ICommand {
 public:
     CountingCommand(int& value, int delta, std::string name = "Count")
         : value_(value), delta_(delta), name_(std::move(name)) {}
 
     std::string_view GetName() const override { return name_; }
-    void Execute(ax::editor::EditorContext&) override { value_ += delta_; }
-    void Undo(ax::editor::EditorContext&) override { value_ -= delta_; }
+    void Execute(stringra::editor::EditorContext&) override { value_ += delta_; }
+    void Undo(stringra::editor::EditorContext&) override { value_ -= delta_; }
 
 private:
     int&        value_;
@@ -735,7 +735,7 @@ TEST_CASE("CommandStack: newest 200 commands retained", "[editor][command]") {
         f.commands.Execute(f.ctx, std::make_unique<CountingCommand>(value, 1));
     }
     REQUIRE(value == 205);
-    REQUIRE(f.commands.Count() == ax::editor::CommandStack::kMaxDepth);
+    REQUIRE(f.commands.Count() == stringra::editor::CommandStack::kMaxDepth);
     REQUIRE(f.commands.Count() == 200);
 
     int undone = 0;
@@ -789,33 +789,33 @@ TEST_CASE("CommandStack: cancel transaction reverts children", "[editor][command
 TEST_CASE("CommandStack: transform edits merge into one undo", "[editor][command]") {
     CommandFixture f;
     auto entity = f.world.CreateEntity("Merged");
-    entity.Add<ax::scene::TransformComponent>();
+    entity.Add<stringra::scene::TransformComponent>();
 
-    const auto origin = ax::editor::CaptureTransform(f.world, entity.uuid);
+    const auto origin = stringra::editor::CaptureTransform(f.world, entity.uuid);
 
     auto afterFirst = origin;
     afterFirst.position = glm::vec3(1.0f, 0.0f, 0.0f);
     afterFirst.Apply(f.world, entity.uuid);
     f.commands.PushExecuted(
-        f.ctx, std::make_unique<ax::editor::TransformCommand>(
+        f.ctx, std::make_unique<stringra::editor::TransformCommand>(
                    entity.uuid, origin, afterFirst, "Move Entity"));
 
     auto afterSecond = afterFirst;
     afterSecond.position = glm::vec3(2.0f, 0.0f, 0.0f);
     afterSecond.Apply(f.world, entity.uuid);
     f.commands.PushExecuted(
-        f.ctx, std::make_unique<ax::editor::TransformCommand>(
+        f.ctx, std::make_unique<stringra::editor::TransformCommand>(
                    entity.uuid, afterFirst, afterSecond, "Move Entity"));
 
     REQUIRE(f.commands.Count() == 1);
     REQUIRE(f.commands.GetUndoName() == "Move Entity");
 
     REQUIRE(f.commands.Undo(f.ctx));
-    const auto restored = ax::editor::CaptureTransform(f.world, entity.uuid);
+    const auto restored = stringra::editor::CaptureTransform(f.world, entity.uuid);
     REQUIRE(restored.position.x == Catch::Approx(0.0f));
 
     REQUIRE(f.commands.Redo(f.ctx));
-    const auto redone = ax::editor::CaptureTransform(f.world, entity.uuid);
+    const auto redone = stringra::editor::CaptureTransform(f.world, entity.uuid);
     REQUIRE(redone.position.x == Catch::Approx(2.0f));
 }
 
@@ -823,33 +823,33 @@ TEST_CASE("CommandStack: AC-12 edit sequence undo/redo", "[editor][command]") {
     CommandFixture f;
 
     auto parent = f.world.CreateEntity("Parent");
-    parent.Add<ax::scene::TransformComponent>();
-    parent.Add<ax::scene::MeshRendererComponent>();
+    parent.Add<stringra::scene::TransformComponent>();
+    parent.Add<stringra::scene::MeshRendererComponent>();
     const std::size_t initialCount = f.world.EntityCount();
 
-    ax::render::Material material;
+    stringra::render::Material material;
     material.albedo = glm::vec3(0.8f, 0.8f, 0.8f);
-    f.ctx.materialLookup = [&material](ax::AssetId) -> ax::render::Material* {
+    f.ctx.materialLookup = [&material](stringra::AssetId) -> stringra::render::Material* {
         return &material;
     };
 
     // 1) 创建实体
-    ax::editor::CreateEntityDesc desc;
+    stringra::editor::CreateEntityDesc desc;
     desc.name   = "Cube";
     desc.meshId = 0x1234;
-    auto createCommand = std::make_unique<ax::editor::CreateEntityCommand>(desc);
-    const ax::EntityId createdId = createCommand->CreatedEntity();
+    auto createCommand = std::make_unique<stringra::editor::CreateEntityCommand>(desc);
+    const stringra::EntityId createdId = createCommand->CreatedEntity();
     f.commands.Execute(f.ctx, std::move(createCommand));
     REQUIRE(f.world.FindByUUID(createdId).IsValid());
     REQUIRE(f.commands.GetUndoName() == "Create Cube");
 
     // 2) 改 Transform（模拟直接编辑后入栈）
-    const auto beforeTransform = ax::editor::CaptureTransform(f.world, createdId);
+    const auto beforeTransform = stringra::editor::CaptureTransform(f.world, createdId);
     auto afterTransform = beforeTransform;
     afterTransform.position = glm::vec3(1.0f, 2.0f, 3.0f);
     afterTransform.Apply(f.world, createdId);
     f.commands.PushExecuted(
-        f.ctx, std::make_unique<ax::editor::TransformCommand>(
+        f.ctx, std::make_unique<stringra::editor::TransformCommand>(
                    createdId, beforeTransform, afterTransform, "Move Entity"));
     REQUIRE(f.commands.GetUndoName() == "Move Entity");
 
@@ -858,7 +858,7 @@ TEST_CASE("CommandStack: AC-12 edit sequence undo/redo", "[editor][command]") {
     const glm::vec3 colorAfter(1.0f, 0.2f, 0.1f);
     material.albedo = colorAfter;
     f.commands.PushExecuted(
-        f.ctx, std::make_unique<ax::editor::MaterialAlbedoCommand>(
+        f.ctx, std::make_unique<stringra::editor::MaterialAlbedoCommand>(
                    desc.meshId, colorBefore, colorAfter));
     REQUIRE(f.commands.GetUndoName() == "Change Material Color");
 
@@ -867,28 +867,28 @@ TEST_CASE("CommandStack: AC-12 edit sequence undo/redo", "[editor][command]") {
     const std::string nameBefore = created.GetName();
     created.SetName("Renamed");
     f.commands.PushExecuted(
-        f.ctx, std::make_unique<ax::editor::RenameEntityCommand>(
+        f.ctx, std::make_unique<stringra::editor::RenameEntityCommand>(
                    createdId, nameBefore, "Renamed"));
     REQUIRE(f.commands.GetUndoName() == "Rename Entity");
 
     // 5) 改父子
-    const auto beforeReparent = ax::editor::CaptureTransform(f.world, createdId);
+    const auto beforeReparent = stringra::editor::CaptureTransform(f.world, createdId);
     f.world.SetParent(f.world.FindByUUID(createdId), parent);
-    const auto afterReparent = ax::editor::CaptureTransform(f.world, createdId);
+    const auto afterReparent = stringra::editor::CaptureTransform(f.world, createdId);
     f.commands.PushExecuted(
-        f.ctx, std::make_unique<ax::editor::ReparentEntityCommand>(
-                   createdId, ax::kInvalidEntityId, parent.uuid,
+        f.ctx, std::make_unique<stringra::editor::ReparentEntityCommand>(
+                   createdId, stringra::kInvalidEntityId, parent.uuid,
                    beforeReparent, afterReparent));
     REQUIRE(f.commands.GetUndoName() == "Reparent Entity");
     REQUIRE(f.world.GetParent(f.world.FindByUUID(createdId)).uuid == parent.uuid);
 
     // 6) 删除实体
     nlohmann::json snapshot;
-    REQUIRE(ax::scene::EntitiesToJSON(f.world, {createdId}, snapshot).ok());
+    REQUIRE(stringra::scene::EntitiesToJSON(f.world, {createdId}, snapshot).ok());
     f.commands.Execute(
-        f.ctx, std::make_unique<ax::editor::DeleteEntitiesCommand>(
-                   snapshot, std::vector<ax::EntityId>{createdId},
-                   std::vector<ax::EntityId>{createdId}));
+        f.ctx, std::make_unique<stringra::editor::DeleteEntitiesCommand>(
+                   snapshot, std::vector<stringra::EntityId>{createdId},
+                   std::vector<stringra::EntityId>{createdId}));
     REQUIRE(f.commands.GetUndoName() == "Delete Entity");
     REQUIRE_FALSE(f.world.FindByUUID(createdId).IsValid());
     REQUIRE(f.commands.Count() == 6);
@@ -909,7 +909,7 @@ TEST_CASE("CommandStack: AC-12 edit sequence undo/redo", "[editor][command]") {
     REQUIRE(material.albedo.x == Catch::Approx(colorBefore.x));
 
     REQUIRE(f.commands.Undo(f.ctx));   // 撤销变换
-    REQUIRE(ax::editor::CaptureTransform(f.world, createdId).position.x ==
+    REQUIRE(stringra::editor::CaptureTransform(f.world, createdId).position.x ==
             Catch::Approx(0.0f));
 
     REQUIRE(f.commands.Undo(f.ctx));   // 撤销创建
@@ -929,28 +929,28 @@ TEST_CASE("CommandStack: AC-12 edit sequence undo/redo", "[editor][command]") {
 }
 
 TEST_CASE("Serialization: subtree snapshot append and parent restore", "[editor][command]") {
-    ax::scene::World world;
+    stringra::scene::World world;
     auto outer = world.CreateEntity("Outer");
-    outer.Add<ax::scene::TransformComponent>();
+    outer.Add<stringra::scene::TransformComponent>();
     auto group = world.CreateEntity("Group");
-    group.Add<ax::scene::TransformComponent>();
+    group.Add<stringra::scene::TransformComponent>();
     auto child = world.CreateEntity("Child");
-    child.Add<ax::scene::TransformComponent>();
+    child.Add<stringra::scene::TransformComponent>();
     world.SetParent(group, outer);
     world.SetParent(child, group);
     const auto childId = child.uuid;
     const std::size_t initialCount = world.EntityCount();
 
     nlohmann::json snapshot;
-    REQUIRE(ax::scene::EntitiesToJSON(world, {group.uuid}, snapshot).ok());
+    REQUIRE(stringra::scene::EntitiesToJSON(world, {group.uuid}, snapshot).ok());
     REQUIRE(snapshot["entities"].size() == 2);
 
     world.DestroyEntity(group);
     world.ApplyPending();
     REQUIRE(world.EntityCount() == initialCount - 2);
 
-    std::vector<ax::EntityId> roots;
-    REQUIRE(ax::scene::EntitiesFromJSON(snapshot, world, &roots).ok());
+    std::vector<stringra::EntityId> roots;
+    REQUIRE(stringra::scene::EntitiesFromJSON(snapshot, world, &roots).ok());
     REQUIRE(roots.size() == 1);
     REQUIRE(world.EntityCount() == initialCount);
     REQUIRE(world.FindByUUID(childId).IsValid());
@@ -958,9 +958,9 @@ TEST_CASE("Serialization: subtree snapshot append and parent restore", "[editor]
     REQUIRE(world.GetParent(world.FindByUUID(childId)).uuid == group.uuid);
 
     // 同一快照重复追加应明确失败，而不是产生重复 UUID 实体。
-    auto duplicate = ax::scene::EntitiesFromJSON(snapshot, world, nullptr);
+    auto duplicate = stringra::scene::EntitiesFromJSON(snapshot, world, nullptr);
     REQUIRE_FALSE(duplicate.ok());
-    REQUIRE(duplicate.error().code == ax::ErrorCode::AlreadyExists);
+    REQUIRE(duplicate.error().code == stringra::ErrorCode::AlreadyExists);
 }
 
 // ===========================================================================
@@ -968,57 +968,57 @@ TEST_CASE("Serialization: subtree snapshot append and parent restore", "[editor]
 // ===========================================================================
 
 TEST_CASE("Gizmo: projection and axis picking", "[editor][gizmo]") {
-    ax::render::Camera camera;
+    stringra::render::Camera camera;
     camera.position = glm::vec3(0.0f, 0.0f, 5.0f);
 
-    const auto center = ax::editor::ProjectToScreen(
+    const auto center = stringra::editor::ProjectToScreen(
         camera, 1.0f, glm::vec3(0.0f, 0.0f, 0.0f), 800.0f, 600.0f);
     REQUIRE(center.has_value());
     REQUIRE(center->x == Catch::Approx(400.0f).margin(0.5f));
     REQUIRE(center->y == Catch::Approx(300.0f).margin(0.5f));
 
-    ax::editor::GizmoLayout layout;
+    stringra::editor::GizmoLayout layout;
     layout.origin = glm::vec3(0.0f);
-    const auto screens = ax::editor::BuildAxisScreens(
+    const auto screens = stringra::editor::BuildAxisScreens(
         camera, 1.0f, layout, 800.0f, 600.0f, 90.0f);
     REQUIRE(screens.size() == 3);
 
     for (const auto& screen : screens) {
-        if (screen.axis == ax::editor::GizmoAxis::Z) continue;  // 朝向相机，退化
+        if (screen.axis == stringra::editor::GizmoAxis::Z) continue;  // 朝向相机，退化
         const glm::vec2 mouse = (screen.start + screen.end) * 0.5f;
-        const auto picked = ax::editor::PickGizmoAxis(
+        const auto picked = stringra::editor::PickGizmoAxis(
             camera, 1.0f, layout, 800.0f, 600.0f, mouse, 8.0f);
         REQUIRE(picked == screen.axis);
     }
 
-    const auto miss = ax::editor::PickGizmoAxis(
+    const auto miss = stringra::editor::PickGizmoAxis(
         camera, 1.0f, layout, 800.0f, 600.0f, glm::vec2(5.0f, 5.0f), 8.0f);
-    REQUIRE(miss == ax::editor::GizmoAxis::None);
+    REQUIRE(miss == stringra::editor::GizmoAxis::None);
 }
 
 TEST_CASE("Gizmo: snap steps are 0.25m / 15deg / 0.1", "[editor][gizmo]") {
-    REQUIRE(ax::editor::SnapScalar(0.26f, ax::editor::kGizmoTranslateSnap) ==
+    REQUIRE(stringra::editor::SnapScalar(0.26f, stringra::editor::kGizmoTranslateSnap) ==
             Catch::Approx(0.25f));
-    REQUIRE(ax::editor::SnapScalar(-0.26f, ax::editor::kGizmoTranslateSnap) ==
+    REQUIRE(stringra::editor::SnapScalar(-0.26f, stringra::editor::kGizmoTranslateSnap) ==
             Catch::Approx(-0.25f));
-    REQUIRE(ax::editor::SnapScalar(16.0f, ax::editor::kGizmoRotateSnapDeg) ==
+    REQUIRE(stringra::editor::SnapScalar(16.0f, stringra::editor::kGizmoRotateSnapDeg) ==
             Catch::Approx(15.0f));
-    REQUIRE(ax::editor::SnapScalar(0.14f, ax::editor::kGizmoScaleSnap) ==
+    REQUIRE(stringra::editor::SnapScalar(0.14f, stringra::editor::kGizmoScaleSnap) ==
             Catch::Approx(0.1f));
 }
 
 TEST_CASE("Gizmo: ray-plane drag along axis", "[editor][gizmo]") {
-    ax::editor::PickRay ray;
+    stringra::editor::PickRay ray;
     ray.origin    = glm::vec3(10.0f, 0.0f, 5.0f);
     ray.direction = glm::vec3(0.0f, 0.0f, -1.0f);
 
-    const auto hit = ax::editor::IntersectRayPlane(
+    const auto hit = stringra::editor::IntersectRayPlane(
         ray, glm::vec3(0.0f), glm::vec3(0.0f, 0.0f, 1.0f));
     REQUIRE(hit.has_value());
     REQUIRE(hit->x == Catch::Approx(10.0f));
     REQUIRE(hit->z == Catch::Approx(0.0f));
 
-    const auto drag = ax::editor::ComputeTranslateDelta(
+    const auto drag = stringra::editor::ComputeTranslateDelta(
         ray, glm::vec3(0.0f), glm::vec3(1.0f, 0.0f, 0.0f),
         glm::vec3(0.0f, 0.0f, -1.0f));
     REQUIRE(drag.alongAxis == Catch::Approx(10.0f));
@@ -1031,7 +1031,7 @@ TEST_CASE("Gizmo: local space axes follow entity rotation", "[editor][gizmo]") {
         glm::translate(glm::mat4(1.0f), glm::vec3(1.0f, 2.0f, 3.0f)) *
         glm::rotate(glm::mat4(1.0f), glm::radians(90.0f), glm::vec3(0.0f, 1.0f, 0.0f));
 
-    const auto local = ax::editor::BuildGizmoLayout(world, ax::editor::GizmoSpace::Local);
+    const auto local = stringra::editor::BuildGizmoLayout(world, stringra::editor::GizmoSpace::Local);
     REQUIRE(local.origin.x == Catch::Approx(1.0f));
     REQUIRE(local.origin.y == Catch::Approx(2.0f));
     REQUIRE(glm::length(local.axis[0] - glm::vec3(0.0f, 0.0f, -1.0f)) ==
@@ -1039,21 +1039,21 @@ TEST_CASE("Gizmo: local space axes follow entity rotation", "[editor][gizmo]") {
     REQUIRE(glm::length(local.axis[1] - glm::vec3(0.0f, 1.0f, 0.0f)) ==
             Catch::Approx(0.0f).margin(1e-4f));
 
-    const auto global = ax::editor::BuildGizmoLayout(world, ax::editor::GizmoSpace::World);
+    const auto global = stringra::editor::BuildGizmoLayout(world, stringra::editor::GizmoSpace::World);
     REQUIRE(glm::length(global.axis[0] - glm::vec3(1.0f, 0.0f, 0.0f)) ==
             Catch::Approx(0.0f).margin(1e-4f));
 }
 
 TEST_CASE("Gizmo: rotate and scale screen math", "[editor][gizmo]") {
-    REQUIRE(ax::editor::ComputeScreenAngleDelta(
+    REQUIRE(stringra::editor::ComputeScreenAngleDelta(
                 glm::vec2(0.0f), glm::vec2(1.0f, 0.0f), glm::vec2(0.0f, 1.0f)) ==
             Catch::Approx(90.0f));
 
-    REQUIRE(ax::editor::ComputeScaleFactor(
+    REQUIRE(stringra::editor::ComputeScaleFactor(
                 glm::vec2(0.0f), glm::vec2(100.0f, 0.0f),
                 glm::vec2(0.0f), glm::vec2(100.0f, 0.0f)) ==
             Catch::Approx(2.0f));
-    REQUIRE(ax::editor::DistancePointSegment2D(
+    REQUIRE(stringra::editor::DistancePointSegment2D(
                 glm::vec2(0.0f, 5.0f), glm::vec2(-10.0f, 0.0f), glm::vec2(10.0f, 0.0f)) ==
             Catch::Approx(5.0f));
 }
@@ -1063,28 +1063,28 @@ TEST_CASE("Gizmo: rotate and scale screen math", "[editor][gizmo]") {
 // ===========================================================================
 
 TEST_CASE("PIE: snapshot isolation across play/pause/stop", "[editor][pie]") {
-    ax::scene::World world;
+    stringra::scene::World world;
     auto camera = world.CreateEntity("Main Camera");
-    camera.Add<ax::scene::TransformComponent>();
-    camera.Add<ax::scene::CameraComponent>();
+    camera.Add<stringra::scene::TransformComponent>();
+    camera.Add<stringra::scene::CameraComponent>();
 
     auto cube = world.CreateEntity("Cube");
-    cube.Add<ax::scene::TransformComponent>();
-    cube.Add<ax::scene::MeshRendererComponent>();
-    auto* cubeTransform = cube.Get<ax::scene::TransformComponent>();
+    cube.Add<stringra::scene::TransformComponent>();
+    cube.Add<stringra::scene::MeshRendererComponent>();
+    auto* cubeTransform = cube.Get<stringra::scene::TransformComponent>();
     REQUIRE(cubeTransform != nullptr);
     cubeTransform->position = glm::vec3(0.0f, 1.0f, 0.0f);
 
     nlohmann::json before;
-    REQUIRE(ax::scene::WorldToJSON(world, before).ok());
+    REQUIRE(stringra::scene::WorldToJSON(world, before).ok());
     const std::string beforeDump = before.dump();
 
-    ax::editor::PieController pie;
+    stringra::editor::PieController pie;
     std::string error;
 
     for (int i = 0; i < 20; ++i) {
         REQUIRE(pie.Start(world, &error));
-        REQUIRE(pie.State() == ax::editor::PlayState::Playing);
+        REQUIRE(pie.State() == stringra::editor::PlayState::Playing);
         REQUIRE(pie.RuntimeWorld() != nullptr);
         REQUIRE(pie.RuntimeWorld()->EntityCount() == world.EntityCount());
         REQUIRE(pie.SnapshotJson() == beforeDump);
@@ -1092,65 +1092,65 @@ TEST_CASE("PIE: snapshot isolation across play/pause/stop", "[editor][pie]") {
         // 修改运行时世界不应影响编辑世界。
         auto runtimeCube = pie.RuntimeWorld()->FindByUUID(cube.uuid);
         REQUIRE(runtimeCube.IsValid());
-        auto* runtimeTransform = runtimeCube.Get<ax::scene::TransformComponent>();
+        auto* runtimeTransform = runtimeCube.Get<stringra::scene::TransformComponent>();
         REQUIRE(runtimeTransform != nullptr);
         runtimeTransform->position = glm::vec3(5.0f, 0.0f, 0.0f);
 
         pie.Pause();
         REQUIRE(pie.IsPaused());
         pie.Resume();
-        REQUIRE(pie.State() == ax::editor::PlayState::Playing);
+        REQUIRE(pie.State() == stringra::editor::PlayState::Playing);
         pie.Stop();
         REQUIRE_FALSE(pie.IsActive());
         REQUIRE(pie.RuntimeWorld() == nullptr);
 
         nlohmann::json after;
-        REQUIRE(ax::scene::WorldToJSON(world, after).ok());
+        REQUIRE(stringra::scene::WorldToJSON(world, after).ok());
         REQUIRE(after.dump() == beforeDump);
         REQUIRE(world.FindByUUID(cube.uuid).IsValid());
         REQUIRE(world.FindByUUID(cube.uuid)
-                    .Get<ax::scene::TransformComponent>()->position.y ==
+                    .Get<stringra::scene::TransformComponent>()->position.y ==
                 Catch::Approx(1.0f));
     }
 }
 
 TEST_CASE("PIE: refuses to start without camera", "[editor][pie]") {
-    ax::scene::World world;
+    stringra::scene::World world;
     world.CreateEntity("Empty");
 
-    ax::editor::PieController pie;
+    stringra::editor::PieController pie;
     std::string error;
     REQUIRE_FALSE(pie.Start(world, &error));
     REQUIRE_FALSE(error.empty());
     REQUIRE_FALSE(pie.IsActive());
 }
 
-#if defined(AX_PHYSICS_AVAILABLE)
+#if defined(STRINGRA_PHYSICS_AVAILABLE)
 // M7 / AC-30：1000 实体 + 反复 PIE，要求无崩溃且运行时系统完全释放。
 TEST_CASE("PIE: 1000-entity stability across repeated play-stop", "[editor][pie][m7][stability]") {
-    ax::scene::World world;
+    stringra::scene::World world;
     auto camera = world.CreateEntity("Main Camera");
-    camera.Add<ax::scene::TransformComponent>();
-    camera.Add<ax::scene::CameraComponent>();
+    camera.Add<stringra::scene::TransformComponent>();
+    camera.Add<stringra::scene::CameraComponent>();
 
     for (int i = 0; i < 950; ++i) {
         auto entity = world.CreateEntity("Entity_" + std::to_string(i));
-        entity.Add<ax::scene::TransformComponent>();
+        entity.Add<stringra::scene::TransformComponent>();
     }
     for (int i = 0; i < 50; ++i) {
         auto entity = world.CreateEntity("Body_" + std::to_string(i));
-        auto* transform = &entity.Add<ax::scene::TransformComponent>();
+        auto* transform = &entity.Add<stringra::scene::TransformComponent>();
         transform->position = glm::vec3(static_cast<float>(i) * 0.5f, 1.0f, 0.0f);
-        auto* body = &entity.Add<ax::scene::RigidBodyComponent>();
-        body->motion = ax::scene::BodyMotionType::Dynamic;
+        auto* body = &entity.Add<stringra::scene::RigidBodyComponent>();
+        body->motion = stringra::scene::BodyMotionType::Dynamic;
         body->mass   = 1.0f;
-        auto* collider = &entity.Add<ax::scene::ColliderComponent>();
-        collider->shape  = ax::scene::ColliderShape::Sphere;
+        auto* collider = &entity.Add<stringra::scene::ColliderComponent>();
+        collider->shape  = stringra::scene::ColliderShape::Sphere;
         collider->radius = 0.25f;
     }
 
-    ax::editor::PieController pie;
-    ax::editor::PieOptions options;
+    stringra::editor::PieController pie;
+    stringra::editor::PieOptions options;
     options.nullAudio = true;
     options.physicsDebug = false;
 
@@ -1170,29 +1170,29 @@ TEST_CASE("PIE: 1000-entity stability across repeated play-stop", "[editor][pie]
 
 // M7 / AC-29：反复 Play/Stop 后运行时系统计数归零，不残留刚体/声音/实例。
 TEST_CASE("PIE: runtime systems reset across 20 play-stop cycles", "[editor][pie][m7]") {
-    ax::scene::World world;
+    stringra::scene::World world;
     auto camera = world.CreateEntity("Main Camera");
-    camera.Add<ax::scene::TransformComponent>();
-    camera.Add<ax::scene::CameraComponent>();
+    camera.Add<stringra::scene::TransformComponent>();
+    camera.Add<stringra::scene::CameraComponent>();
 
     auto ground = world.CreateEntity("Ground");
-    ground.Add<ax::scene::TransformComponent>();
-    ground.Add<ax::scene::RigidBodyComponent>();
-    auto* groundCollider = &ground.Add<ax::scene::ColliderComponent>();
+    ground.Add<stringra::scene::TransformComponent>();
+    ground.Add<stringra::scene::RigidBodyComponent>();
+    auto* groundCollider = &ground.Add<stringra::scene::ColliderComponent>();
     groundCollider->halfExtents = glm::vec3(20.0f, 0.5f, 20.0f);
     groundCollider->offset      = glm::vec3(0.0f, -0.5f, 0.0f);
 
     auto ball = world.CreateEntity("Ball");
-    auto* transform = &ball.Add<ax::scene::TransformComponent>();
+    auto* transform = &ball.Add<stringra::scene::TransformComponent>();
     transform->position = glm::vec3(0.0f, 2.0f, 0.0f);
-    auto* body = &ball.Add<ax::scene::RigidBodyComponent>();
-    body->motion = ax::scene::BodyMotionType::Dynamic;
-    auto* collider = &ball.Add<ax::scene::ColliderComponent>();
-    collider->shape  = ax::scene::ColliderShape::Sphere;
+    auto* body = &ball.Add<stringra::scene::RigidBodyComponent>();
+    body->motion = stringra::scene::BodyMotionType::Dynamic;
+    auto* collider = &ball.Add<stringra::scene::ColliderComponent>();
+    collider->shape  = stringra::scene::ColliderShape::Sphere;
     collider->radius = 0.5f;
 
-    ax::editor::PieController pie;
-    ax::editor::PieOptions options;
+    stringra::editor::PieController pie;
+    stringra::editor::PieOptions options;
     options.nullAudio = true;
     options.physicsDebug = true;
 

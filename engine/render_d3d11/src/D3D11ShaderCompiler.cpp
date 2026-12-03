@@ -1,6 +1,6 @@
-#include "ax/core/Log.h"
-#include "ax/core/Path.h"
-#include "ax/render_d3d11/D3D11ShaderCompiler.h"
+#include "stringra/core/Log.h"
+#include "stringra/core/Path.h"
+#include "stringra/render_d3d11/D3D11ShaderCompiler.h"
 
 #include <d3dcompiler.h>
 #include <windows.h>
@@ -13,14 +13,14 @@
 
 namespace fs = std::filesystem;
 
-namespace ax::render_d3d11 {
+namespace stringra::render_d3d11 {
 
 namespace {
 
 void PrintShaderMessages(ID3DBlob* errorBlob, std::string_view context) {
     if (!errorBlob) return;
     const auto* msg = reinterpret_cast<const char*>(errorBlob->GetBufferPointer());
-    AX_LOG_ERROR("render_d3d11", "shader compile [{}]:\n{}", context, msg);
+    STRINGRA_LOG_ERROR("render_d3d11", "shader compile [{}]:\n{}", context, msg);
 }
 
 // 简单哈希：用于生成 shaders 源码+选项的缓存键。
@@ -62,7 +62,7 @@ Result<ShaderBytecode> CompileShader(
                 ShaderBytecode bc;
                 bc.data.resize(static_cast<std::size_t>(size));
                 if (f.read(reinterpret_cast<char*>(bc.data.data()), size)) {
-                    AX_LOG_DEBUG("render_d3d11", "shader cache hit: {}", cachePath.string());
+                    STRINGRA_LOG_DEBUG("render_d3d11", "shader cache hit: {}", cachePath.string());
                     return bc;
                 }
             }
@@ -95,7 +95,7 @@ Result<ShaderBytecode> CompileShader(
     if (FAILED(hr)) {
         PrintShaderMessages(errorBlob.Get(),
             fmt::format("{}:{} (hr=0x{:08X})", targetProfile, entryPoint, hr));
-        return ax::MakeError(ax::ErrorCode::GpuError,
+        return stringra::MakeError(stringra::ErrorCode::GpuError,
             fmt::format("shader compile failed (0x{:08X})", hr),
             fmt::format("{}:{}", targetProfile, entryPoint));
     }
@@ -116,7 +116,7 @@ Result<ShaderBytecode> CompileShader(
             if (f.is_open()) {
                 f.write(reinterpret_cast<const char*>(bc.data.data()),
                         static_cast<std::streamsize>(bc.data.size()));
-                AX_LOG_DEBUG("render_d3d11", "shader cached: {}", cachePath.string());
+                STRINGRA_LOG_DEBUG("render_d3d11", "shader cached: {}", cachePath.string());
             }
         }
     }
@@ -124,4 +124,4 @@ Result<ShaderBytecode> CompileShader(
     return bc;
 }
 
-} // namespace ax::render_d3d11
+} // namespace stringra::render_d3d11

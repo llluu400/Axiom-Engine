@@ -1,7 +1,7 @@
-#include "ax/net/NetTransport.h"
+#include "stringra/net/NetTransport.h"
 
-#include "ax/core/Log.h"
-#include "ax/net/NetProtocol.h"
+#include "stringra/core/Log.h"
+#include "stringra/net/NetProtocol.h"
 
 #include <enet/enet.h>
 
@@ -16,7 +16,7 @@
 #include <utility>
 #include <vector>
 
-namespace ax::net {
+namespace stringra::net {
 
 namespace {
 
@@ -56,9 +56,9 @@ public:
         }
     }
 
-    ax::Result<void> Listen(const NetAddress& address, int maxPeers) override {
+    stringra::Result<void> Listen(const NetAddress& address, int maxPeers) override {
         if (!initialized_ || host_ != nullptr) {
-            return ax::MakeError(ax::ErrorCode::InvalidArgument,
+            return stringra::MakeError(stringra::ErrorCode::InvalidArgument,
                                  "transport already initialized or ENet unavailable", "net");
         }
         if (maxPeers < 1) maxPeers = 1;
@@ -68,30 +68,30 @@ public:
         enetAddress.port = address.port;
         if (!address.host.empty() && address.host != "0.0.0.0") {
             if (enet_address_set_host(&enetAddress, address.host.c_str()) != 0) {
-                return ax::MakeError(ax::ErrorCode::InvalidArgument,
+                return stringra::MakeError(stringra::ErrorCode::InvalidArgument,
                                      "cannot resolve bind address: " + address.host, "net");
             }
         }
 
         host_ = enet_host_create(&enetAddress, maxPeers, 2, 0, 0);
         if (host_ == nullptr) {
-            return ax::MakeError(ax::ErrorCode::IoError,
+            return stringra::MakeError(stringra::ErrorCode::IoError,
                                  "ENet host create failed (port in use?)", "net");
         }
         UpdateLocalPort();
-        AX_LOG_INFO("net", "listen on {}:{} (maxPeers={})",
+        STRINGRA_LOG_INFO("net", "listen on {}:{} (maxPeers={})",
                     address.host.empty() ? "0.0.0.0" : address.host, LocalPort(), maxPeers);
-        return ax::Result<void>();
+        return stringra::Result<void>();
     }
 
-    ax::Result<NetPeerId> Connect(const NetAddress& address, int channelCount) override {
+    stringra::Result<NetPeerId> Connect(const NetAddress& address, int channelCount) override {
         if (!initialized_) {
-            return ax::MakeError(ax::ErrorCode::Unsupported, "ENet unavailable", "net");
+            return stringra::MakeError(stringra::ErrorCode::Unsupported, "ENet unavailable", "net");
         }
         if (host_ == nullptr) {
             host_ = enet_host_create(nullptr, 1, channelCount < 2 ? 2 : channelCount, 0, 0);
             if (host_ == nullptr) {
-                return ax::MakeError(ax::ErrorCode::IoError,
+                return stringra::MakeError(stringra::ErrorCode::IoError,
                                      "ENet client host create failed", "net");
             }
             UpdateLocalPort();
@@ -100,18 +100,18 @@ public:
         ENetAddress enetAddress;
         enetAddress.port = address.port;
         if (enet_address_set_host(&enetAddress, address.host.c_str()) != 0) {
-            return ax::MakeError(ax::ErrorCode::InvalidArgument,
+            return stringra::MakeError(stringra::ErrorCode::InvalidArgument,
                                  "cannot resolve host: " + address.host, "net");
         }
 
         ENetPeer* peer = enet_host_connect(
             host_, &enetAddress, channelCount < 2 ? 2 : channelCount, 0);
         if (peer == nullptr) {
-            return ax::MakeError(ax::ErrorCode::IoError,
+            return stringra::MakeError(stringra::ErrorCode::IoError,
                                  "no available ENet peer slot", "net");
         }
         const NetPeerId id = AssignPeer(peer);
-        AX_LOG_INFO("net", "connecting to {}:{} (peer={})", address.host, address.port, id);
+        STRINGRA_LOG_INFO("net", "connecting to {}:{} (peer={})", address.host, address.port, id);
         return id;
     }
 
@@ -182,15 +182,15 @@ public:
         FlushDelayed(NowMs());
     }
 
-    ax::Result<void> Send(NetPeerId peerId, const void* data, std::size_t size,
+    stringra::Result<void> Send(NetPeerId peerId, const void* data, std::size_t size,
                           bool reliable) override {
         if (peerId == kInvalidPeerId || (data == nullptr && size > 0)) {
-            return ax::MakeError(ax::ErrorCode::InvalidArgument, "invalid send arguments", "net");
+            return stringra::MakeError(stringra::ErrorCode::InvalidArgument, "invalid send arguments", "net");
         }
         if (FindPeer(peerId) == nullptr) {
-            return ax::MakeError(ax::ErrorCode::NotFound, "peer not connected", "net");
+            return stringra::MakeError(stringra::ErrorCode::NotFound, "peer not connected", "net");
         }
-        if (size == 0) return ax::Result<void>();
+        if (size == 0) return stringra::Result<void>();
 
         auto& st = stats_[peerId];
         ++st.messagesSent;
@@ -201,7 +201,7 @@ public:
             const float roll = std::uniform_real_distribution<float>(0.0f, 1.0f)(rng_);
             if (roll < simulation_.packetLoss) {
                 ++st.simulatedDrops;
-                return ax::Result<void>();
+                return stringra::Result<void>();
             }
         }
 
@@ -210,10 +210,10 @@ public:
         if (simulation_.latencyMs > 0) {
             delayedOut_.push_back(Outgoing{NowMs() + simulation_.latencyMs, peerId,
                                            std::move(bytes), reliable});
-            return ax::Result<void>();
+            return stringra::Result<void>();
         }
         SendRaw(peerId, bytes, reliable);
-        return ax::Result<void>();
+        return stringra::Result<void>();
     }
 
     bool NextEvent(NetEvent& out) override {
@@ -353,4 +353,4 @@ std::unique_ptr<INetTransport> CreateENetTransport() {
     return std::make_unique<ENetTransport>();
 }
 
-} // namespace ax::net
+} // namespace stringra::net

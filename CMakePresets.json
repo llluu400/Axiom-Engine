@@ -15,8 +15,8 @@
         "CMAKE_TOOLCHAIN_FILE": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
         "VCPKG_TARGET_TRIPLET": "x64-windows-static-md",
         "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
-        "AX_BUILD_TESTS": "ON",
-        "AX_WARNINGS_AS_ERRORS": "ON"
+        "STRINGRA_BUILD_TESTS": "ON",
+        "STRINGRA_WARNINGS_AS_ERRORS": "ON"
       }
     },
     {
@@ -34,7 +34,7 @@
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
         "VCPKG_TARGET_TRIPLET": "x64-windows-static",
-        "AX_STATIC_CRT": "ON"
+        "STRINGRA_STATIC_CRT": "ON"
       }
     },
     {

@@ -2,35 +2,35 @@
 
 #include "panels/Panels.h"
 
-#include "ax/assets/AssetDatabase.h"
-#include "ax/assets/AssetTypes.h"
-#include "ax/assets/Importer.h"
-#include "ax/core/Path.h"
-#include "ax/core/Time.h"
-#include "ax/core/Uuid.h"
-#include "ax/editor_core/EditorCommands.h"
-#include "ax/editor_core/Picking.h"
-#include "ax/editor_core/SceneDraw.h"
-#include "ax/platform/Input.h"
-#include "ax/platform/Process.h"
-#include "ax/platform/Window.h"
-#include "ax/render/Camera.h"
-#include "ax/render/SceneRenderer.h"
-#include "ax/render_d3d11/D3D11Device.h"
-#include "ax/render_d3d11/EmbeddedShaders.h"
-#include "ax/scene/Serialization.h"
-#include "ax/scene/components/AudioSourceComponent.h"
-#include "ax/scene/components/CameraComponent.h"
-#include "ax/scene/components/Hierarchy.h"
-#include "ax/scene/components/LightComponents.h"
-#include "ax/scene/components/MeshRendererComponent.h"
-#include "ax/scene/components/TransformComponent.h"
+#include "stringra/assets/AssetDatabase.h"
+#include "stringra/assets/AssetTypes.h"
+#include "stringra/assets/Importer.h"
+#include "stringra/core/Path.h"
+#include "stringra/core/Time.h"
+#include "stringra/core/Uuid.h"
+#include "stringra/editor_core/EditorCommands.h"
+#include "stringra/editor_core/Picking.h"
+#include "stringra/editor_core/SceneDraw.h"
+#include "stringra/platform/Input.h"
+#include "stringra/platform/Process.h"
+#include "stringra/platform/Window.h"
+#include "stringra/render/Camera.h"
+#include "stringra/render/SceneRenderer.h"
+#include "stringra/render_d3d11/D3D11Device.h"
+#include "stringra/render_d3d11/EmbeddedShaders.h"
+#include "stringra/scene/Serialization.h"
+#include "stringra/scene/components/AudioSourceComponent.h"
+#include "stringra/scene/components/CameraComponent.h"
+#include "stringra/scene/components/Hierarchy.h"
+#include "stringra/scene/components/LightComponents.h"
+#include "stringra/scene/components/MeshRendererComponent.h"
+#include "stringra/scene/components/TransformComponent.h"
 
-#if defined(AX_AUDIO_AVAILABLE)
-#include "ax/audio/AudioSystem.h"
+#if defined(STRINGRA_AUDIO_AVAILABLE)
+#include "stringra/audio/AudioSystem.h"
 #endif
-#if defined(AX_NET_AVAILABLE)
-#include "ax/net/NetworkRuntime.h"
+#if defined(STRINGRA_NET_AVAILABLE)
+#include "stringra/net/NetworkRuntime.h"
 #endif
 
 #include <cstdio>
@@ -58,7 +58,7 @@
 #include <cstdio>
 #include <filesystem>
 
-namespace ax::editor {
+namespace stringra::editor {
 
 namespace {
 
@@ -67,63 +67,63 @@ namespace {
 // 世界 → 渲染
 // ===========================================================================
 
-glm::mat4 ComputeWorldMatrix(ax::scene::World& world, const ax::scene::Entity& entity) {
-    return ax::editor::ComputeEntityWorldMatrix(world, entity);
+glm::mat4 ComputeWorldMatrix(stringra::scene::World& world, const stringra::scene::Entity& entity) {
+    return stringra::editor::ComputeEntityWorldMatrix(world, entity);
 }
 
 namespace {
 
 // 选中描边：主 pass 之后对选中实体再提交一遍扩张外壳。
-void RenderSelectionOutline(ax::editor::EditorContext& ctx,
+void RenderSelectionOutline(stringra::editor::EditorContext& ctx,
                             GpuResourceCache& cache,
                             float aspect) {
     if (ctx.editorWorld == nullptr || ctx.renderDevice == nullptr ||
         ctx.camera == nullptr || ctx.selection == nullptr) {
         return;
     }
-    if (ctx.selection->IsEmpty() || cache.outlinePipeline == ax::render::kInvalidPipeline) {
+    if (ctx.selection->IsEmpty() || cache.outlinePipeline == stringra::render::kInvalidPipeline) {
         return;
     }
 
     auto& world  = *ctx.editorWorld;
     auto& device = *ctx.renderDevice;
 
-    ax::render::CBPerFrame frame{};
+    stringra::render::CBPerFrame frame{};
     frame.viewProj = ctx.camera->BuildCamera().ViewProjectionMatrix(aspect);
     auto frameCb = device.CreateBuffer(
-        ax::render::BufferDesc{sizeof(frame), ax::render::BufferUsage::Constant,
-                               ax::render::MemoryUsage::Upload, "Outline_CBPerFrame"},
+        stringra::render::BufferDesc{sizeof(frame), stringra::render::BufferUsage::Constant,
+                               stringra::render::MemoryUsage::Upload, "Outline_CBPerFrame"},
         &frame);
     if (!frameCb) return;
 
     device.SetPipeline(cache.outlinePipeline);
     device.SetConstantBuffer(0, frameCb.value());
 
-    for (const ax::EntityId id : ctx.selection->All()) {
+    for (const stringra::EntityId id : ctx.selection->All()) {
         const auto entity = world.FindByUUID(id);
         if (!entity.IsValid()) continue;
-        const auto* mr = entity.Get<ax::scene::MeshRendererComponent>();
+        const auto* mr = entity.Get<stringra::scene::MeshRendererComponent>();
         if (mr == nullptr) continue;
 
         auto* mesh = cache.GetOrLoadMesh(mr->meshUuid, entity.GetName());
         if (mesh == nullptr ||
-            mesh->vertexBuffer == ax::render::kInvalidBuffer ||
-            mesh->indexBuffer == ax::render::kInvalidBuffer ||
+            mesh->vertexBuffer == stringra::render::kInvalidBuffer ||
+            mesh->indexBuffer == stringra::render::kInvalidBuffer ||
             mesh->indices.empty()) {
             continue;
         }
 
-        ax::render::CBPerObject object{};
+        stringra::render::CBPerObject object{};
         object.model = ComputeWorldMatrix(world, entity);
         auto objectCb = device.CreateBuffer(
-            ax::render::BufferDesc{sizeof(object), ax::render::BufferUsage::Constant,
-                                   ax::render::MemoryUsage::Upload, "Outline_CBPerObject"},
+            stringra::render::BufferDesc{sizeof(object), stringra::render::BufferUsage::Constant,
+                                   stringra::render::MemoryUsage::Upload, "Outline_CBPerObject"},
             &object);
         if (!objectCb) continue;
 
         device.SetConstantBuffer(2, objectCb.value());
         device.SetVertexBuffer(mesh->vertexBuffer);
-        device.SetIndexBuffer(mesh->indexBuffer, 0, ax::render::IndexFormat::UInt32);
+        device.SetIndexBuffer(mesh->indexBuffer, 0, stringra::render::IndexFormat::UInt32);
         device.DrawIndexed(static_cast<std::uint32_t>(mesh->indices.size()), 0, 0);
         device.DestroyBuffer(objectCb.value());
     }
@@ -133,22 +133,22 @@ void RenderSelectionOutline(ax::editor::EditorContext& ctx,
 
 } // namespace
 
-ax::render::SceneRenderer::Stats RenderWorldToCurrentTarget(
-    ax::editor::EditorContext& ctx, GpuResourceCache& cache, float aspect) {
+stringra::render::SceneRenderer::Stats RenderWorldToCurrentTarget(
+    stringra::editor::EditorContext& ctx, GpuResourceCache& cache, float aspect) {
     if (ctx.editorWorld == nullptr || ctx.renderDevice == nullptr || ctx.camera == nullptr) {
         return {};
     }
-    if (cache.pipeline == ax::render::kInvalidPipeline) return {};
+    if (cache.pipeline == stringra::render::kInvalidPipeline) return {};
 
     auto& world   = ctx.renderWorld != nullptr ? *ctx.renderWorld : *ctx.editorWorld;
     auto& device  = *ctx.renderDevice;
 
-    ax::render::SceneRenderer scene;
+    stringra::render::SceneRenderer scene;
     scene.SetCamera(ctx.camera->BuildCamera(), aspect);
     scene.SetSampler(cache.Sampler());
 
     // 灯光 + 网格统一由 editor_core 提交（与 Player 共用）。
-    ax::editor::SubmitSceneDraws(world, scene, cache);
+    stringra::editor::SubmitSceneDraws(world, scene, cache);
 
     scene.Render(device, cache.pipeline);
     const auto stats = scene.GetStats();
@@ -188,12 +188,12 @@ void LoadEditorFonts() {
         config.MergeMode = false;
         if (io.Fonts->AddFontFromFileTTF(path, 16.0f, &config,
                                          io.Fonts->GetGlyphRangesChineseFull()) != nullptr) {
-            AX_LOG_INFO("editor", "editor font loaded: {}", path);
+            STRINGRA_LOG_INFO("editor", "editor font loaded: {}", path);
             return;
         }
     }
     io.Fonts->AddFontDefault();
-    AX_LOG_WARN("editor", "no CJK font found; falling back to default (Chinese glyphs missing)");
+    STRINGRA_LOG_WARN("editor", "no CJK font found; falling back to default (Chinese glyphs missing)");
 }
 
 } // namespace
@@ -203,46 +203,46 @@ EditorApp::~EditorApp() { Shutdown(); }
 
 bool EditorApp::Initialize() {
     // ---- 平台 ----
-    auto platformResult = ax::CreatePlatform();
+    auto platformResult = stringra::CreatePlatform();
     if (!platformResult) {
-        AX_LOG_CRITICAL("editor", "platform init failed: {}", platformResult.error().message);
+        STRINGRA_LOG_CRITICAL("editor", "platform init failed: {}", platformResult.error().message);
         return false;
     }
     platform_ = std::move(platformResult.value());
 
-    ax::WindowDesc windowDesc;
-    windowDesc.title  = "Axiom Editor";
+    stringra::WindowDesc windowDesc;
+    windowDesc.title  = "Stringra Editor";
     windowDesc.width  = 1600;
     windowDesc.height = 900;
     auto windowResult = platform_->CreateWindow(windowDesc);
     if (!windowResult) {
-        AX_LOG_CRITICAL("editor", "window creation failed: {}", windowResult.error().message);
+        STRINGRA_LOG_CRITICAL("editor", "window creation failed: {}", windowResult.error().message);
         return false;
     }
     window_ = windowResult.value();
     platform_->SetTextInputEnabled(true);
 
     // ---- 渲染设备 ----
-    ax::render::RenderDeviceDesc renderDesc;
+    stringra::render::RenderDeviceDesc renderDesc;
     renderDesc.backbufferWidth  = window_->GetPixelWidth();
     renderDesc.backbufferHeight = window_->GetPixelHeight();
     renderDesc.enableDebugLayer = options_.enableDebugLayer;
     renderDesc.preferWarp       = options_.preferWarp;
-    const ax::NativeWindowHandle native = window_->GetNativeHandle();
+    const stringra::NativeWindowHandle native = window_->GetNativeHandle();
     renderDesc.nativeWindow = native.hwnd;
 
-    auto deviceResult = ax::render_d3d11::CreateD3D11RenderDevice(renderDesc);
+    auto deviceResult = stringra::render_d3d11::CreateD3D11RenderDevice(renderDesc);
     if (!deviceResult) {
-        AX_LOG_CRITICAL("editor", "D3D11 device failed: {}", deviceResult.error().message);
+        STRINGRA_LOG_CRITICAL("editor", "D3D11 device failed: {}", deviceResult.error().message);
         return false;
     }
     device_ = std::move(deviceResult.value());
 
-    const ax::editor::PipelineSources pipelineSources{
-        ax::render_d3d11::shaders::kBlinnPhongVS,
-        ax::render_d3d11::shaders::kBlinnPhongPS,
-        ax::render_d3d11::shaders::kOutlineVS,
-        ax::render_d3d11::shaders::kOutlinePS,
+    const stringra::editor::PipelineSources pipelineSources{
+        stringra::render_d3d11::shaders::kBlinnPhongVS,
+        stringra::render_d3d11::shaders::kBlinnPhongPS,
+        stringra::render_d3d11::shaders::kOutlineVS,
+        stringra::render_d3d11::shaders::kOutlinePS,
     };
     if (!resources_.Initialize(*device_, pipelineSources)) return false;
 
@@ -253,7 +253,7 @@ bool EditorApp::Initialize() {
     io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
 
-    IniPathStorage = ax::editor::paths::LayoutIniPath();
+    IniPathStorage = stringra::editor::paths::LayoutIniPath();
     io.IniFilename = IniPathStorage.c_str();
     // 确保 ini 所在目录存在，否则 ImGui 保存布局会静默失败
     if (!IniPathStorage.empty()) {
@@ -267,12 +267,12 @@ bool EditorApp::Initialize() {
     LoadEditorFonts();
 
     if (!ImGui_ImplSDL3_InitForD3D(static_cast<SDL_Window*>(native.window))) {
-        AX_LOG_CRITICAL("editor", "ImGui SDL3 backend init failed");
+        STRINGRA_LOG_CRITICAL("editor", "ImGui SDL3 backend init failed");
         return false;
     }
     if (!ImGui_ImplDX11_Init(static_cast<ID3D11Device*>(device_->GetNativeDevice()),
                              static_cast<ID3D11DeviceContext*>(device_->GetNativeContext()))) {
-        AX_LOG_CRITICAL("editor", "ImGui DX11 backend init failed");
+        STRINGRA_LOG_CRITICAL("editor", "ImGui DX11 backend init failed");
         return false;
     }
 
@@ -281,8 +281,8 @@ bool EditorApp::Initialize() {
     });
 
     // ---- Console ----
-    consoleSink_ = std::make_shared<ax::editor::ConsoleLogSink>();
-    ax::Log::AddSink(consoleSink_);
+    consoleSink_ = std::make_shared<stringra::editor::ConsoleLogSink>();
+    stringra::Log::AddSink(consoleSink_);
 
     // ---- 项目 / 场景 ----
     hasProject_ = false;
@@ -291,12 +291,12 @@ bool EditorApp::Initialize() {
     }
     if (!hasProject_) {
         project_.SetName("Untitled");
-        AX_LOG_WARN("editor", "no project loaded; using untitled in-memory project");
+        STRINGRA_LOG_WARN("editor", "no project loaded; using untitled in-memory project");
     }
     RefreshRecentProjects();
 
     // ---- 资源数据库 ----
-    assetDb_ = std::make_unique<ax::AssetDatabase>(
+    assetDb_ = std::make_unique<stringra::AssetDatabase>(
         hasProject_ ? project_.RootDirectory() : std::string{});
     (void)assetDb_->Rescan();
     resources_.SetAssetDatabase(assetDb_.get());
@@ -309,50 +309,50 @@ bool EditorApp::Initialize() {
     ctx_.project      = hasProject_ ? &project_ : nullptr;
     ctx_.console      = consoleSink_.get();
     ctx_.assets       = assetDb_.get();
-    ctx_.materialLookup = [this](ax::AssetId id) -> ax::render::Material* {
+    ctx_.materialLookup = [this](stringra::AssetId id) -> stringra::render::Material* {
         return resources_.GetOrLoadMaterial(id);
     };
-    ctx_.textureLookup = [this](ax::AssetId id, std::string_view entityName) {
+    ctx_.textureLookup = [this](stringra::AssetId id, std::string_view entityName) {
         return resources_.GetOrLoadTexture(id, entityName);
     };
     ctx_.refreshAssets = [this] { RefreshAssets(); };
     ctx_.importFiles   = [this](const std::vector<std::string>& files) {
         ImportAssets(files);
     };
-    ctx_.playAudio = [this](ax::AssetId id) {
+    ctx_.playAudio = [this](stringra::AssetId id) {
         if (assetDb_ == nullptr) return;
-        const ax::AssetMeta* meta = assetDb_->Find(id);
-        if (meta == nullptr || meta->type != ax::AssetType::AudioClip) {
-            AX_LOG_ERROR("editor", "audio preview requires an audio asset (id={})",
-                         ax::ToHexId(id));
+        const stringra::AssetMeta* meta = assetDb_->Find(id);
+        if (meta == nullptr || meta->type != stringra::AssetType::AudioClip) {
+            STRINGRA_LOG_ERROR("editor", "audio preview requires an audio asset (id={})",
+                         stringra::ToHexId(id));
             return;
         }
         auto absolute = assetDb_->AbsolutePath(*meta);
         if (!absolute.ok() || meta->missing) {
-            AX_LOG_ERROR("asset", "missing audio asset {} (path={})", ax::ToHexId(id),
+            STRINGRA_LOG_ERROR("asset", "missing audio asset {} (path={})", stringra::ToHexId(id),
                          meta->sourcePath);
             return;
         }
-#if defined(AX_AUDIO_AVAILABLE)
+#if defined(STRINGRA_AUDIO_AVAILABLE)
         if (!EnsurePreviewAudio()) {
-            AX_LOG_WARN("editor", "audio preview unavailable: {}",
+            STRINGRA_LOG_WARN("editor", "audio preview unavailable: {}",
                         previewAudio_ ? previewAudio_->LastError() : "no audio device");
             return;
         }
         previewAudio_->StopPreview();
         auto played = previewAudio_->PlayOneShot(id);
         if (!played.ok()) {
-            AX_LOG_ERROR("editor", "audio preview failed: {}", played.error().message);
+            STRINGRA_LOG_ERROR("editor", "audio preview failed: {}", played.error().message);
         } else {
-            AX_LOG_INFO("editor", "audio preview: {}", meta->sourcePath);
+            STRINGRA_LOG_INFO("editor", "audio preview: {}", meta->sourcePath);
         }
 #else
-        AX_LOG_WARN("editor", "audio preview requires an audio-enabled build: {}",
+        STRINGRA_LOG_WARN("editor", "audio preview requires an audio-enabled build: {}",
                     meta->sourcePath);
 #endif
     };
     ctx_.stopAudio = [this] {
-#if defined(AX_AUDIO_AVAILABLE)
+#if defined(STRINGRA_AUDIO_AVAILABLE)
         if (previewAudio_) previewAudio_->StopPreview();
 #endif
     };
@@ -373,15 +373,15 @@ bool EditorApp::Initialize() {
     LoadDefaultScene();
 
     // M9：网络运行时（Network 面板控制；PIE 运行时世界作为复制目标）。
-#if defined(AX_NET_AVAILABLE)
-    network_ = std::make_unique<ax::net::NetworkRuntime>();
+#if defined(STRINGRA_NET_AVAILABLE)
+    network_ = std::make_unique<stringra::net::NetworkRuntime>();
     ctx_.network = network_.get();
     ctx_.netHost = [this](const std::string& address, std::uint16_t port) {
         if (!pie_.IsActive() || pie_.RuntimeWorld() == nullptr) {
             ctx_.statusMessage = "Start Play (PIE) before hosting";
             return false;
         }
-        ax::net::NetworkConfig config;
+        stringra::net::NetworkConfig config;
         config.address = address;
         config.port = port;
         if (!network_->StartServer(*pie_.RuntimeWorld(), config)) {
@@ -397,7 +397,7 @@ bool EditorApp::Initialize() {
             ctx_.statusMessage = "Start Play (PIE) before joining";
             return false;
         }
-        ax::net::NetworkConfig config;
+        stringra::net::NetworkConfig config;
         config.address = address.empty() ? "127.0.0.1" : address;
         config.port = port;
         if (!network_->StartClient(*pie_.RuntimeWorld(), config)) {
@@ -415,14 +415,14 @@ bool EditorApp::Initialize() {
 #endif
 
     // ---- 面板 ----
-    auto menuBar = std::make_unique<ax::editor::MenuBarPanel>();
-    auto hierarchy = std::make_unique<ax::editor::HierarchyPanel>();
-    auto viewport = std::make_unique<ax::editor::ViewportPanel>();
-    auto inspector = std::make_unique<ax::editor::InspectorPanel>();
-    auto consolePanel = std::make_unique<ax::editor::ConsolePanel>();
-    auto stats = std::make_unique<ax::editor::StatsPanel>();
-    auto networkPanel = std::make_unique<ax::editor::NetworkPanel>();
-    auto assets = std::make_unique<ax::editor::AssetBrowserPanel>();
+    auto menuBar = std::make_unique<stringra::editor::MenuBarPanel>();
+    auto hierarchy = std::make_unique<stringra::editor::HierarchyPanel>();
+    auto viewport = std::make_unique<stringra::editor::ViewportPanel>();
+    auto inspector = std::make_unique<stringra::editor::InspectorPanel>();
+    auto consolePanel = std::make_unique<stringra::editor::ConsolePanel>();
+    auto stats = std::make_unique<stringra::editor::StatsPanel>();
+    auto networkPanel = std::make_unique<stringra::editor::NetworkPanel>();
+    auto assets = std::make_unique<stringra::editor::AssetBrowserPanel>();
 
     viewport->SetResources(&resources_);
 
@@ -465,18 +465,18 @@ bool EditorApp::Initialize() {
 
     for (auto& panel : panels_) {
         if (panel->GetName() == std::string_view("Hierarchy")) {
-            hierarchyPanel_ = static_cast<ax::editor::HierarchyPanel*>(panel.get());
+            hierarchyPanel_ = static_cast<stringra::editor::HierarchyPanel*>(panel.get());
         } else if (panel->GetName() == std::string_view("Viewport")) {
-            viewportPanel_ = static_cast<ax::editor::ViewportPanel*>(panel.get());
+            viewportPanel_ = static_cast<stringra::editor::ViewportPanel*>(panel.get());
         }
     }
 
-    AX_LOG_INFO("editor", "editor initialized (backend={})", device_->GetBackendName());
+    STRINGRA_LOG_INFO("editor", "editor initialized (backend={})", device_->GetBackendName());
     return true;
 }
 
 void EditorApp::Shutdown() {
-#if defined(AX_AUDIO_AVAILABLE)
+#if defined(STRINGRA_AUDIO_AVAILABLE)
     previewAudio_.reset();
 #endif
     pie_.Stop();
@@ -551,7 +551,7 @@ void EditorApp::DrawDockspace() {
         BuildDefaultLayout(dockspaceId);
         layoutDockspaceId_ = dockspaceId;
         resetLayoutRequested_ = false;
-        AX_LOG_INFO("editor", "default dock layout rebuilt");
+        STRINGRA_LOG_INFO("editor", "default dock layout rebuilt");
     }
 
     ImGui::DockSpace(dockspaceId, ImVec2(0.0f, 0.0f), ImGuiDockNodeFlags_None);
@@ -565,31 +565,31 @@ void EditorApp::DrawDockspace() {
 void EditorApp::UpdateCameraInput(float dt) {
     if (platform_ == nullptr || window_ == nullptr) return;
 
-    const ax::InputState& state = platform_->Input().GetState();
+    const stringra::InputState& state = platform_->Input().GetState();
     bool viewportHovered = viewportFocused_;
 
-    ax::editor::CameraInputState in;
-    in.rightMouseDown  = state.mouseDown[static_cast<std::size_t>(ax::MouseButton::Right)];
-    in.middleMouseDown = state.mouseDown[static_cast<std::size_t>(ax::MouseButton::Middle)];
-    in.leftMouseDown   = state.mouseDown[static_cast<std::size_t>(ax::MouseButton::Left)];
-    in.altDown         = state.keysDown[static_cast<std::size_t>(ax::Key::Alt)];
-    in.shiftDown       = state.keysDown[static_cast<std::size_t>(ax::Key::Shift)];
+    stringra::editor::CameraInputState in;
+    in.rightMouseDown  = state.mouseDown[static_cast<std::size_t>(stringra::MouseButton::Right)];
+    in.middleMouseDown = state.mouseDown[static_cast<std::size_t>(stringra::MouseButton::Middle)];
+    in.leftMouseDown   = state.mouseDown[static_cast<std::size_t>(stringra::MouseButton::Left)];
+    in.altDown         = state.keysDown[static_cast<std::size_t>(stringra::Key::Alt)];
+    in.shiftDown       = state.keysDown[static_cast<std::size_t>(stringra::Key::Shift)];
 
     in.mouseDeltaX = state.mouseDeltaX;
     in.mouseDeltaY = state.mouseDeltaY;
     in.scrollDelta = state.scrollDeltaY;
 
-    in.keyW = state.keysDown[static_cast<std::size_t>(ax::Key::W)];
-    in.keyA = state.keysDown[static_cast<std::size_t>(ax::Key::A)];
-    in.keyS = state.keysDown[static_cast<std::size_t>(ax::Key::S)];
-    in.keyD = state.keysDown[static_cast<std::size_t>(ax::Key::D)];
-    in.keyQ = state.keysDown[static_cast<std::size_t>(ax::Key::Q)];
-    in.keyE = state.keysDown[static_cast<std::size_t>(ax::Key::E)];
-    in.keyFPressed = state.keysPressed[static_cast<std::size_t>(ax::Key::F)];
+    in.keyW = state.keysDown[static_cast<std::size_t>(stringra::Key::W)];
+    in.keyA = state.keysDown[static_cast<std::size_t>(stringra::Key::A)];
+    in.keyS = state.keysDown[static_cast<std::size_t>(stringra::Key::S)];
+    in.keyD = state.keysDown[static_cast<std::size_t>(stringra::Key::D)];
+    in.keyQ = state.keysDown[static_cast<std::size_t>(stringra::Key::Q)];
+    in.keyE = state.keysDown[static_cast<std::size_t>(stringra::Key::E)];
+    in.keyFPressed = state.keysPressed[static_cast<std::size_t>(stringra::Key::F)];
 
     // F 聚焦：选中实体，否则原点
     if (in.keyFPressed && viewportHovered) {
-        ax::editor::Aabb bounds;
+        stringra::editor::Aabb bounds;
         if (ctx_.editorWorld != nullptr && !selection_.IsEmpty()) {
             const auto entity = ctx_.editorWorld->FindByUUID(selection_.Primary());
             if (entity.IsValid()) {
@@ -597,7 +597,7 @@ void EditorApp::UpdateCameraInput(float dt) {
                 glm::vec3 half{0.5f};
                 const glm::mat4 world = ComputeWorldMatrix(*ctx_.editorWorld, entity);
                 center = glm::vec3(world[3]);
-                const auto* t = entity.Get<ax::scene::TransformComponent>();
+                const auto* t = entity.Get<stringra::scene::TransformComponent>();
                 if (t != nullptr) half = glm::abs(t->scale) * 0.5f;
                 bounds.min = center - half;
                 bounds.max = center + half;
@@ -625,21 +625,21 @@ void EditorApp::UpdateCameraInput(float dt) {
 void EditorApp::NewScene() {
     StopPlay();
     commandStack_.Clear();
-    world_ = ax::scene::World{};
+    world_ = stringra::scene::World{};
     selection_.Clear();
     sceneAbsolutePath_.clear();
     ctx_.scenePath.clear();
     ctx_.sceneDirty = false;
     ctx_.sceneVersion++;
     BuildSampleScene();
-    AX_LOG_INFO("editor", "new scene created");
+    STRINGRA_LOG_INFO("editor", "new scene created");
 }
 
 void EditorApp::BuildSampleScene() {
     // 默认方向光
     auto light = world_.CreateEntity("Directional Light");
-    light.Add<ax::scene::TransformComponent>();
-    auto& dl = light.Add<ax::scene::DirectionalLightComponent>();
+    light.Add<stringra::scene::TransformComponent>();
+    auto& dl = light.Add<stringra::scene::DirectionalLightComponent>();
     dl.direction = glm::vec3(-0.5f, -1.0f, 0.3f);
     dl.color     = glm::vec3(1.0f, 0.95f, 0.85f);
     dl.intensity = 1.2f;
@@ -648,9 +648,9 @@ void EditorApp::BuildSampleScene() {
     const BuiltinMeshInfo* plane = FindBuiltinMesh("Plane");
     if (plane != nullptr) {
         auto ground = world_.CreateEntity("Ground");
-        auto& t = ground.Add<ax::scene::TransformComponent>();
+        auto& t = ground.Add<stringra::scene::TransformComponent>();
         t.position = glm::vec3(0.0f, -0.01f, 0.0f);
-        auto& mr = ground.Add<ax::scene::MeshRendererComponent>();
+        auto& mr = ground.Add<stringra::scene::MeshRendererComponent>();
         mr.meshUuid = plane->id;
         mr.materialUuid = plane->id;
     }
@@ -659,9 +659,9 @@ void EditorApp::BuildSampleScene() {
     const BuiltinMeshInfo* cube = FindBuiltinMesh("Cube");
     if (cube != nullptr) {
         auto entity = world_.CreateEntity("Cube");
-        auto& t = entity.Add<ax::scene::TransformComponent>();
+        auto& t = entity.Add<stringra::scene::TransformComponent>();
         t.position = glm::vec3(-2.0f, 0.5f, 0.0f);
-        auto& mr = entity.Add<ax::scene::MeshRendererComponent>();
+        auto& mr = entity.Add<stringra::scene::MeshRendererComponent>();
         mr.meshUuid = cube->id;
         mr.materialUuid = cube->id;
     }
@@ -670,39 +670,39 @@ void EditorApp::BuildSampleScene() {
     const BuiltinMeshInfo* sphere = FindBuiltinMesh("Sphere");
     if (sphere != nullptr) {
         auto entity = world_.CreateEntity("Sphere");
-        auto& t = entity.Add<ax::scene::TransformComponent>();
+        auto& t = entity.Add<stringra::scene::TransformComponent>();
         t.position = glm::vec3(2.0f, 0.6f, 0.0f);
-        auto& mr = entity.Add<ax::scene::MeshRendererComponent>();
+        auto& mr = entity.Add<stringra::scene::MeshRendererComponent>();
         mr.meshUuid = sphere->id;
         mr.materialUuid = sphere->id;
     }
 
     // 点光
     auto point = world_.CreateEntity("Point Light");
-    auto& pt = point.Add<ax::scene::TransformComponent>();
+    auto& pt = point.Add<stringra::scene::TransformComponent>();
     pt.position = glm::vec3(3.0f, 2.5f, 2.0f);
-    auto& pl = point.Add<ax::scene::PointLightComponent>();
+    auto& pl = point.Add<stringra::scene::PointLightComponent>();
     pl.color     = glm::vec3(1.0f, 0.6f, 0.3f);
     pl.intensity = 8.0f;
     pl.range     = 15.0f;
 
     // 相机实体（编辑器用自己的相机渲染，这里作为场景资产占位）
     auto cameraEntity = world_.CreateEntity("Main Camera");
-    auto& ct = cameraEntity.Add<ax::scene::TransformComponent>();
+    auto& ct = cameraEntity.Add<stringra::scene::TransformComponent>();
     ct.position = glm::vec3(0.0f, 4.0f, 10.0f);
-    cameraEntity.Add<ax::scene::CameraComponent>();
+    cameraEntity.Add<stringra::scene::CameraComponent>();
 }
 
 void EditorApp::OpenProject(std::string_view path) {
-    auto projectResult = ax::editor::Project::Load(path);
+    auto projectResult = stringra::editor::Project::Load(path);
     if (!projectResult) {
-        AX_LOG_ERROR("editor", "open project failed: {}", projectResult.error().message);
+        STRINGRA_LOG_ERROR("editor", "open project failed: {}", projectResult.error().message);
         return;
     }
     project_    = std::move(projectResult.value());
     hasProject_ = true;
     ctx_.project = &project_;
-    ax::editor::PushRecentProject(project_.FilePath());
+    stringra::editor::PushRecentProject(project_.FilePath());
     RefreshRecentProjects();
 
     // 切换项目后重建资源索引与 GPU 缓存（旧资产 ID 不应继续命中）。
@@ -713,22 +713,22 @@ void EditorApp::OpenProject(std::string_view path) {
         if (device_ != nullptr) resources_.ClearAssetCache(*device_);
         ctx_.assets = assetDb_.get();
     }
-    AX_LOG_INFO("editor", "project opened: {} ({})", project_.Name(), project_.RootDirectory());
+    STRINGRA_LOG_INFO("editor", "project opened: {} ({})", project_.Name(), project_.RootDirectory());
 }
 
 void EditorApp::RefreshRecentProjects() {
-    recentProjects_ = ax::editor::LoadRecentProjects();
+    recentProjects_ = stringra::editor::LoadRecentProjects();
 }
 
 void EditorApp::RefreshAssets() {
     if (assetDb_ == nullptr) return;
     auto scan = assetDb_->Rescan();
     if (!scan.ok()) {
-        AX_LOG_ERROR("asset", "asset rescan failed: {}", scan.error().message);
+        STRINGRA_LOG_ERROR("asset", "asset rescan failed: {}", scan.error().message);
         return;
     }
     if (device_ != nullptr) resources_.ClearAssetCache(*device_);
-    AX_LOG_INFO("asset", "asset browser refreshed: {} assets", assetDb_->All().size());
+    STRINGRA_LOG_INFO("asset", "asset browser refreshed: {} assets", assetDb_->All().size());
 }
 
 void EditorApp::ImportAssets(const std::vector<std::string>& files) {
@@ -736,11 +736,11 @@ void EditorApp::ImportAssets(const std::vector<std::string>& files) {
     for (const std::string& path : files) {
         auto imported = assetDb_->ImportFile(path);
         if (!imported.ok()) {
-            AX_LOG_ERROR("asset", "import failed '{}': {}", path, imported.error().message);
+            STRINGRA_LOG_ERROR("asset", "import failed '{}': {}", path, imported.error().message);
             continue;
         }
         if (device_ != nullptr) resources_.EvictAsset(*device_, imported.value().id);
-        AX_LOG_INFO("asset", "imported {} as {} ({})", imported.value().sourcePath,
+        STRINGRA_LOG_INFO("asset", "imported {} as {} ({})", imported.value().sourcePath,
                     ToString(imported.value().type), ToHexId(imported.value().id));
     }
 }
@@ -748,7 +748,7 @@ void EditorApp::ImportAssets(const std::vector<std::string>& files) {
 void EditorApp::LoadDefaultScene() {
     StopPlay();
     commandStack_.Clear();
-    world_ = ax::scene::World{};
+    world_ = stringra::scene::World{};
     selection_.Clear();
     camera_.Reset();
     sceneAbsolutePath_.clear();
@@ -758,25 +758,25 @@ void EditorApp::LoadDefaultScene() {
     std::string absolute;
     if (!options_.scenePath.empty()) {
         absolute = options_.scenePath;
-        relative = ax::GetFileName(absolute);
+        relative = stringra::GetFileName(absolute);
     } else if (hasProject_ && !project_.DefaultScene().empty()) {
         relative = project_.DefaultScene();
         if (auto resolved = project_.Resolve(relative)) absolute = resolved.value();
     }
 
     if (!absolute.empty() && std::filesystem::exists(absolute)) {
-        auto loadResult = ax::scene::LoadScene(world_, absolute);
+        auto loadResult = stringra::scene::LoadScene(world_, absolute);
         if (!loadResult) {
-            AX_LOG_ERROR("editor", "scene load failed: {} ({})",
+            STRINGRA_LOG_ERROR("editor", "scene load failed: {} ({})",
                          loadResult.error().message, absolute);
             BuildSampleScene();
             ctx_.scenePath.clear();
             ctx_.sceneDirty = true;
         } else {
-            sceneAbsolutePath_ = ax::NormalizePath(absolute);
+            sceneAbsolutePath_ = stringra::NormalizePath(absolute);
             ctx_.scenePath     = relative;
             ctx_.sceneDirty    = false;
-            AX_LOG_INFO("editor", "scene loaded: {}", sceneAbsolutePath_);
+            STRINGRA_LOG_INFO("editor", "scene loaded: {}", sceneAbsolutePath_);
         }
     } else {
         BuildSampleScene();
@@ -790,22 +790,22 @@ bool EditorApp::SaveCurrentScene() {
     std::string target = sceneAbsolutePath_;
     if (target.empty()) {
         if (hasProject_) {
-            target = ax::JoinPath(project_.RootDirectory(), "scenes/main.axscene.json");
+            target = stringra::JoinPath(project_.RootDirectory(), "scenes/main.sgrscene.json");
         } else {
-            target = ax::JoinPath(".", "scenes/main.axscene.json");
+            target = stringra::JoinPath(".", "scenes/main.sgrscene.json");
         }
     }
 
-    auto saveResult = ax::scene::SaveScene(world_, target);
+    auto saveResult = stringra::scene::SaveScene(world_, target);
     if (!saveResult) {
-        AX_LOG_ERROR("editor", "scene save failed: {}", saveResult.error().message);
+        STRINGRA_LOG_ERROR("editor", "scene save failed: {}", saveResult.error().message);
         ctx_.statusMessage = "Save failed: " + saveResult.error().message;
         return false;
     }
-    sceneAbsolutePath_ = ax::NormalizePath(target);
-    ctx_.scenePath     = ax::GetFileName(sceneAbsolutePath_);
+    sceneAbsolutePath_ = stringra::NormalizePath(target);
+    ctx_.scenePath     = stringra::GetFileName(sceneAbsolutePath_);
     ctx_.sceneDirty    = false;
-    AX_LOG_INFO("editor", "scene saved: {}", sceneAbsolutePath_);
+    STRINGRA_LOG_INFO("editor", "scene saved: {}", sceneAbsolutePath_);
     ctx_.statusMessage = "Scene saved";
     return true;
 }
@@ -820,7 +820,7 @@ void EditorApp::SaveSceneAs(std::string_view path) {
     if (hasProject_ && std::filesystem::path(path).is_relative()) {
         if (auto joined = project_.Resolve(std::string(path))) resolved = joined.value();
     }
-    sceneAbsolutePath_ = ax::NormalizePath(resolved);
+    sceneAbsolutePath_ = stringra::NormalizePath(resolved);
     SaveCurrentScene();
 }
 
@@ -830,13 +830,13 @@ void EditorApp::OpenScene(std::string_view path) {
     if (hasProject_ && std::filesystem::path(path).is_relative()) {
         if (auto joined = project_.Resolve(std::string(path))) resolved = joined.value();
     }
-    resolved = ax::NormalizePath(resolved);
+    resolved = stringra::NormalizePath(resolved);
 
     // 先加载到临时世界：坏 JSON 不破坏当前场景（AC-23）。
-    ax::scene::World loaded;
-    auto loadResult = ax::scene::LoadScene(loaded, resolved);
+    stringra::scene::World loaded;
+    auto loadResult = stringra::scene::LoadScene(loaded, resolved);
     if (!loadResult) {
-        AX_LOG_ERROR("editor", "scene open failed: {} ({})",
+        STRINGRA_LOG_ERROR("editor", "scene open failed: {} ({})",
                      loadResult.error().message, resolved);
         ctx_.statusMessage = "Open scene failed: " + loadResult.error().message;
         return;
@@ -848,10 +848,10 @@ void EditorApp::OpenScene(std::string_view path) {
     selection_.Clear();
     camera_.Reset();
     sceneAbsolutePath_ = resolved;
-    ctx_.scenePath     = ax::GetFileName(resolved);
+    ctx_.scenePath     = stringra::GetFileName(resolved);
     ctx_.sceneDirty    = false;
     ctx_.sceneVersion++;
-    AX_LOG_INFO("editor", "scene opened: {}", resolved);
+    STRINGRA_LOG_INFO("editor", "scene opened: {}", resolved);
     ctx_.statusMessage = "Scene opened";
 }
 
@@ -944,16 +944,16 @@ void EditorApp::PlayInEditor() {
         return;
     }
 
-    ax::editor::PieOptions options;
+    stringra::editor::PieOptions options;
     options.nullAudio      = false;
     options.physicsDebug   = ctx_.showPhysicsDebug;
     options.moduleDirectory = ModuleDirectory();
-#if defined(AX_NET_AVAILABLE)
+#if defined(STRINGRA_NET_AVAILABLE)
     options.network = network_.get();
 #endif
-    options.resolveClip = [this](ax::AssetId id) -> std::string {
+    options.resolveClip = [this](stringra::AssetId id) -> std::string {
         if (assetDb_ == nullptr) return {};
-        const ax::AssetMeta* meta = assetDb_->Find(id);
+        const stringra::AssetMeta* meta = assetDb_->Find(id);
         if (meta == nullptr || meta->missing) return {};
         auto absolute = assetDb_->AbsolutePath(*meta);
         return absolute.ok() ? absolute.value() : std::string{};
@@ -961,7 +961,7 @@ void EditorApp::PlayInEditor() {
 
     std::string error;
     if (!pie_.Start(world_, options, &error)) {
-        AX_LOG_WARN("editor", "cannot start PIE: {}", error);
+        STRINGRA_LOG_WARN("editor", "cannot start PIE: {}", error);
         ctx_.statusMessage = "Play failed: " + error;
         return;
     }
@@ -975,7 +975,7 @@ void EditorApp::PlayInEditor() {
 void EditorApp::WriteStats() {
     const std::size_t entities =
         ctx_.editorWorld != nullptr ? ctx_.editorWorld->EntityCount() : 0;
-    AX_LOG_INFO("stat",
+    STRINGRA_LOG_INFO("stat",
                 "fps={:.1f} p95={:.2f}ms drawCalls={} triangles={} entities={} "
                 "physicsBodies={} audioVoices={} logicInstances={} play={}",
                 lastFps_, lastFrameP95Ms_, ctx_.renderDrawCalls, ctx_.renderTriangles,
@@ -986,23 +986,23 @@ void EditorApp::WriteStats() {
 
 std::string EditorApp::ModuleDirectory() const {
     if (!hasProject_) return {};
-    return ax::JoinPath(project_.RootDirectory(), "Library/Modules");
+    return stringra::JoinPath(project_.RootDirectory(), "Library/Modules");
 }
 
 bool EditorApp::EnsurePreviewAudio() {
-#if defined(AX_AUDIO_AVAILABLE)
+#if defined(STRINGRA_AUDIO_AVAILABLE)
     if (previewAudio_ != nullptr) return previewAudio_->IsValid();
 
-    ax::audio::AudioSystem::Desc desc;
+    stringra::audio::AudioSystem::Desc desc;
     desc.nullDevice = false;
-    desc.resolveClip = [this](ax::AssetId id) -> std::string {
+    desc.resolveClip = [this](stringra::AssetId id) -> std::string {
         if (assetDb_ == nullptr) return {};
-        const ax::AssetMeta* meta = assetDb_->Find(id);
+        const stringra::AssetMeta* meta = assetDb_->Find(id);
         if (meta == nullptr || meta->missing) return {};
         auto absolute = assetDb_->AbsolutePath(*meta);
         return absolute.ok() ? absolute.value() : std::string{};
     };
-    previewAudio_ = std::make_unique<ax::audio::AudioSystem>(world_, desc);
+    previewAudio_ = std::make_unique<stringra::audio::AudioSystem>(world_, desc);
     return previewAudio_->IsValid();
 #else
     return false;
@@ -1011,7 +1011,7 @@ bool EditorApp::EnsurePreviewAudio() {
 
 void EditorApp::BuildAndReloadModule() {
     if (!hasProject_) {
-        AX_LOG_WARN("editor", "build module requires an open project");
+        STRINGRA_LOG_WARN("editor", "build module requires an open project");
         ctx_.statusMessage = "Build failed: no project";
         return;
     }
@@ -1028,7 +1028,7 @@ void EditorApp::BuildAndReloadModule() {
     }
     std::sort(moduleNames.begin(), moduleNames.end());
     if (moduleNames.empty()) {
-        AX_LOG_ERROR("editor", "no module sources under {}", modulesRoot.string());
+        STRINGRA_LOG_ERROR("editor", "no module sources under {}", modulesRoot.string());
         ctx_.statusMessage = "Build failed: no modules";
         return;
     }
@@ -1040,34 +1040,34 @@ void EditorApp::BuildAndReloadModule() {
     for (const std::string& moduleName : moduleNames) {
         const std::string sourceDir = (modulesRoot / moduleName).string();
         const std::string buildDir =
-            ax::JoinPath(project_.RootDirectory(), "Library/ModuleBuild/" + moduleName);
+            stringra::JoinPath(project_.RootDirectory(), "Library/ModuleBuild/" + moduleName);
         fs::create_directories(buildDir);
 
         const std::string configure =
             "cmake -S \"" + sourceDir + "\" -B \"" + buildDir +
             "\" -G Ninja -DCMAKE_BUILD_TYPE=Release";
-        auto configured = ax::RunProcessCapture(configure);
+        auto configured = stringra::RunProcessCapture(configure);
         if (!configured.ok()) {
-            AX_LOG_ERROR("editor", "module configure failed: {}", configured.error().message);
+            STRINGRA_LOG_ERROR("editor", "module configure failed: {}", configured.error().message);
             ctx_.statusMessage = "Build failed: cannot start cmake";
             return;
         }
         if (configured.value().exitCode != 0) {
-            AX_LOG_ERROR("editor", "module '{}' configure failed:\n{}", moduleName,
+            STRINGRA_LOG_ERROR("editor", "module '{}' configure failed:\n{}", moduleName,
                          configured.value().output);
             ctx_.statusMessage = "Build failed: configure error";
             return;
         }
 
-        auto built = ax::RunProcessCapture(
+        auto built = stringra::RunProcessCapture(
             "cmake --build \"" + buildDir + "\" --config Release");
         if (!built.ok()) {
-            AX_LOG_ERROR("editor", "module build failed: {}", built.error().message);
+            STRINGRA_LOG_ERROR("editor", "module build failed: {}", built.error().message);
             ctx_.statusMessage = "Build failed: cannot start cmake";
             return;
         }
         if (built.value().exitCode != 0) {
-            AX_LOG_ERROR("editor", "module '{}' build failed:\n{}", moduleName,
+            STRINGRA_LOG_ERROR("editor", "module '{}' build failed:\n{}", moduleName,
                          built.value().output);
             ctx_.statusMessage = "Build failed: compile error";
             return;
@@ -1094,7 +1094,7 @@ void EditorApp::BuildAndReloadModule() {
             }
         }
         if (builtLibrary.empty()) {
-            AX_LOG_ERROR("editor", "module '{}' produced no {} under {}", moduleName,
+            STRINGRA_LOG_ERROR("editor", "module '{}' produced no {} under {}", moduleName,
                          libraryName, buildDir);
             ctx_.statusMessage = "Build failed: library not found";
             return;
@@ -1106,15 +1106,15 @@ void EditorApp::BuildAndReloadModule() {
             modulePrefix + "_" + std::to_string(stampSeed) + extension;
         const std::string targetDir = ModuleDirectory();
         fs::create_directories(targetDir);
-        const std::string target = ax::JoinPath(targetDir, stagedName);
+        const std::string target = stringra::JoinPath(targetDir, stagedName);
         try {
             fs::copy_file(builtLibrary, target, fs::copy_options::overwrite_existing);
         } catch (const std::exception& ex) {
-            AX_LOG_ERROR("editor", "module copy failed: {}", ex.what());
+            STRINGRA_LOG_ERROR("editor", "module copy failed: {}", ex.what());
             ctx_.statusMessage = "Build failed: copy error";
             return;
         }
-        AX_LOG_INFO("editor", "module built: {}", target);
+        STRINGRA_LOG_INFO("editor", "module built: {}", target);
         staged.emplace_back(moduleName, target);
     }
 
@@ -1122,7 +1122,7 @@ void EditorApp::BuildAndReloadModule() {
         for (const auto& [name, library] : staged) {
             std::string reloadError;
             if (!pie_.ReloadLogicModule(name, library, &reloadError)) {
-                AX_LOG_ERROR("editor", "module '{}' reload failed (old module kept): {}",
+                STRINGRA_LOG_ERROR("editor", "module '{}' reload failed (old module kept): {}",
                              name, reloadError);
                 ctx_.statusMessage = "Reload failed: " + reloadError;
                 return;
@@ -1149,7 +1149,7 @@ void EditorApp::PausePlay() {
 
 void EditorApp::StopPlay() {
     pie_.Stop();
-#if defined(AX_NET_AVAILABLE)
+#if defined(STRINGRA_NET_AVAILABLE)
     if (network_ != nullptr) network_->Stop();
 #endif
     ctx_.renderWorld = nullptr;
@@ -1168,7 +1168,7 @@ void EditorApp::DeleteSelected() {
     if (selected.empty()) return;
 
     // 只删除最上层选中实体，避免父子重复销毁。
-    std::vector<ax::EntityId> roots;
+    std::vector<stringra::EntityId> roots;
     for (const auto id : selected) {
         auto entity = world_.FindByUUID(id);
         if (!entity.IsValid()) continue;
@@ -1186,13 +1186,13 @@ void EditorApp::DeleteSelected() {
     if (roots.empty()) return;
 
     nlohmann::json snapshot;
-    auto snapshotResult = ax::scene::EntitiesToJSON(world_, roots, snapshot);
+    auto snapshotResult = stringra::scene::EntitiesToJSON(world_, roots, snapshot);
     if (!snapshotResult.ok()) {
-        AX_LOG_ERROR("editor", "delete snapshot failed: {}", snapshotResult.error().message);
+        STRINGRA_LOG_ERROR("editor", "delete snapshot failed: {}", snapshotResult.error().message);
         return;
     }
     commandStack_.Execute(
-        ctx_, std::make_unique<ax::editor::DeleteEntitiesCommand>(
+        ctx_, std::make_unique<stringra::editor::DeleteEntitiesCommand>(
                   std::move(snapshot), roots, selected));
     ctx_.sceneVersion++;
 }
@@ -1205,7 +1205,7 @@ void EditorApp::DuplicateSelected() {
 void EditorApp::RequestRenameSelected() {
     if (ctx_.playActive) return;
     auto id = selection_.Primary();
-    if (id == ax::kInvalidEntityId) return;
+    if (id == stringra::kInvalidEntityId) return;
     auto entity = world_.FindByUUID(id);
     if (!entity.IsValid()) return;
     renameTarget_ = id;
@@ -1388,7 +1388,7 @@ void EditorApp::DrawEditorModals() {
                 entity.SetName(renameBuffer_);
                 if (ctx_.commands != nullptr) {
                     commandStack_.PushExecuted(
-                        ctx_, std::make_unique<ax::editor::RenameEntityCommand>(
+                        ctx_, std::make_unique<stringra::editor::RenameEntityCommand>(
                                   renameTarget_, before, renameBuffer_));
                 }
                 ctx_.sceneDirty = true;
@@ -1408,14 +1408,14 @@ int EditorApp::Run() {
         return 1;
     }
 
-    ax::FrameClock clock;
-    ax::editor::ViewportPanel* viewportPanel = nullptr;
-    ax::editor::StatsPanel*    statsPanel    = nullptr;
+    stringra::FrameClock clock;
+    stringra::editor::ViewportPanel* viewportPanel = nullptr;
+    stringra::editor::StatsPanel*    statsPanel    = nullptr;
     for (auto& panel : panels_) {
         if (panel->GetName() == std::string_view("Viewport")) {
-            viewportPanel = static_cast<ax::editor::ViewportPanel*>(panel.get());
+            viewportPanel = static_cast<stringra::editor::ViewportPanel*>(panel.get());
         } else if (panel->GetName() == std::string_view("Stats")) {
-            statsPanel = static_cast<ax::editor::StatsPanel*>(panel.get());
+            statsPanel = static_cast<stringra::editor::StatsPanel*>(panel.get());
         }
     }
 
@@ -1437,7 +1437,7 @@ int EditorApp::Run() {
         ctx_.renderWorld = pie_.RuntimeWorld();
 
         clock.Tick();
-        const ax::FrameTimeStats& stats = clock.Stats();
+        const stringra::FrameTimeStats& stats = clock.Stats();
 
         if (viewportPanel != nullptr) {
             viewportFocused_ = viewportPanel->IsHovered();
@@ -1454,7 +1454,7 @@ int EditorApp::Run() {
         lastFrameP95Ms_ = stats.frameTimeP95Ms;
 
         // M7：推进 PIE 运行时（逻辑 → 物理 → 音频），同步统计与调试线。
-#if defined(AX_NET_AVAILABLE)
+#if defined(STRINGRA_NET_AVAILABLE)
         if (network_ != nullptr) network_->Tick(stats.deltaSeconds);
 #endif
         pie_.Tick(stats.deltaSeconds);
@@ -1462,7 +1462,7 @@ int EditorApp::Run() {
         ctx_.runtimeAudioVoices     = pie_.AudioActiveVoiceCount();
         ctx_.runtimeLogicInstances  = pie_.LogicInstanceCount();
         ctx_.physicsDebugLines.clear();
-#if defined(AX_PHYSICS_AVAILABLE)
+#if defined(STRINGRA_PHYSICS_AVAILABLE)
         if (pie_.IsActive() && ctx_.showPhysicsDebug) {
             const auto lines = pie_.DebugLines();
             for (std::size_t i = 0; i + 1 < lines.size(); i += 2) {
@@ -1537,7 +1537,7 @@ int EditorApp::Run() {
             const std::string scene = ctx_.scenePath.empty() ? "Untitled" : ctx_.scenePath;
             std::string playState;
             if (pie_.IsActive()) playState = pie_.IsPaused() ? " | PAUSED" : " | PLAY";
-            window_->SetTitle(fmt::format("Axiom Editor | {} | {}{}{} | {:.0f} FPS",
+            window_->SetTitle(fmt::format("Stringra Editor | {} | {}{}{} | {:.0f} FPS",
                                           hasProject_ ? project_.Name() : "No Project",
                                           scene, ctx_.sceneDirty ? " *" : "",
                                           playState, stats.smoothedFps));
@@ -1545,14 +1545,14 @@ int EditorApp::Run() {
 
         if (options_.maxFrames > 0 &&
             stats.frameIndex >= static_cast<std::uint64_t>(options_.maxFrames)) {
-            AX_LOG_INFO("editor", "--frames limit reached ({})", options_.maxFrames);
+            STRINGRA_LOG_INFO("editor", "--frames limit reached ({})", options_.maxFrames);
             break;
         }
     }
 
-    AX_LOG_INFO("editor", "editor shutting down after {} frames", clock.Stats().frameIndex);
+    STRINGRA_LOG_INFO("editor", "editor shutting down after {} frames", clock.Stats().frameIndex);
     Shutdown();
     return 0;
 }
 
-} // namespace ax::editor
+} // namespace stringra::editor

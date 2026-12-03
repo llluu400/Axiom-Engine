@@ -1,4 +1,4 @@
-#include "ax/logic/ModuleApi.h"
+#include "stringra/logic/ModuleApi.h"
 
 #include <cmath>
 #include <cstdlib>
@@ -7,12 +7,12 @@
 namespace {
 
 struct Instance {
-    const AxHostApi* host = nullptr;
+    const StringraHostApi* host = nullptr;
     uint64_t         entity = 0;
     float            time = 0.0f;
     float            radius = 1.0f;
     float            speed = 1.0f;
-    AxVec3           origin{0.0f, 0.0f, 0.0f};
+    StringraVec3           origin{0.0f, 0.0f, 0.0f};
 };
 
 // 极简属性解析：只读取 {"radius": 2.0, "speed": 1.0} 中的数值字段。
@@ -25,7 +25,7 @@ float ParseFloat(const char* json, const char* key, float fallback) {
     return static_cast<float>(std::atof(colon + 1));
 }
 
-void* CreateInstance(const AxHostApi* host, uint64_t entity, const char* propertiesJson) {
+void* CreateInstance(const StringraHostApi* host, uint64_t entity, const char* propertiesJson) {
     Instance* instance = static_cast<Instance*>(std::malloc(sizeof(Instance)));
     if (instance == nullptr) return nullptr;
     instance->host = host;
@@ -34,13 +34,13 @@ void* CreateInstance(const AxHostApi* host, uint64_t entity, const char* propert
     instance->speed = ParseFloat(propertiesJson, "speed", 1.0f);
 
     if (host != nullptr && host->getTransform != nullptr) {
-        AxTransform transform{};
+        StringraTransform transform{};
         if (host->getTransform(host->user, entity, &transform) == 1) {
             instance->origin = transform.position;
         }
     }
     if (host != nullptr && host->log != nullptr) {
-        host->log(host->user, AX_LOG_INFO, "hello_logic instance created");
+        host->log(host->user, STRINGRA_LOG_INFO, "hello_logic instance created");
     }
     return instance;
 }
@@ -60,7 +60,7 @@ void UpdateInstance(void* opaque, float deltaSeconds) {
 
     instance->time += deltaSeconds * instance->speed;
 
-    AxTransform transform{};
+    StringraTransform transform{};
     if (instance->host->getTransform(instance->host->user, instance->entity,
                                      &transform) != 1) {
         return;
@@ -79,9 +79,9 @@ void UpdateInstance(void* opaque, float deltaSeconds) {
     instance->host->setTransform(instance->host->user, instance->entity, &transform);
 }
 
-const AxModuleDesc kDesc = {
-    AX_MODULE_ABI_VERSION,
-    sizeof(AxModuleDesc),
+const StringraModuleDesc kDesc = {
+    STRINGRA_MODULE_ABI_VERSION,
+    sizeof(StringraModuleDesc),
     "hello_logic",
     &CreateInstance,
     &DestroyInstance,
@@ -90,6 +90,6 @@ const AxModuleDesc kDesc = {
 
 } // namespace
 
-extern "C" AX_MODULE_EXPORT const AxModuleDesc* AxGetModuleDesc() {
+extern "C" STRINGRA_MODULE_EXPORT const StringraModuleDesc* StringraGetModuleDesc() {
     return &kDesc;
 }

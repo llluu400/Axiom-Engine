@@ -1,9 +1,9 @@
-#include "ax/scene/Entity.h"
-#include "ax/scene/World.h"
+#include "stringra/scene/Entity.h"
+#include "stringra/scene/World.h"
 
-#include "ax/scene/components/Hierarchy.h"
+#include "stringra/scene/components/Hierarchy.h"
 
-namespace ax::scene {
+namespace stringra::scene {
 
 bool Entity::IsValid() const {
     if (!world) return false;
@@ -22,4 +22,4 @@ void Entity::SetName(std::string name) {
     world->Registry().emplace_or_replace<NameComponent>(handle, NameComponent{std::move(name)});
 }
 
-} // namespace ax::scene
+} // namespace stringra::scene

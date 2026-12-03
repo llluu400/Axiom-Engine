@@ -113,7 +113,7 @@ float4 PS_main(VSOutput input) : SV_Target {
 
 // ---------- C++ 侧嵌入 HLSL 源码 ----------
 #ifdef __cplusplus
-namespace ax::render_d3d11::shaders {
+namespace stringra::render_d3d11::shaders {
 
 // VS 源码
 inline constexpr const char* kBlinnPhongVS = R"(
@@ -238,5 +238,5 @@ float4 PS_main(VSInput input) : SV_Target {
 }
 )";
 
-} // namespace ax::render_d3d11::shaders
+} // namespace stringra::render_d3d11::shaders
 #endif // __cplusplus

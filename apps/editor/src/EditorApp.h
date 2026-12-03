@@ -1,17 +1,17 @@
 #pragma once
 
-#include "ax/core/Log.h"
-#include "ax/core/Types.h"
-#include "ax/editor_core/CommandStack.h"
-#include "ax/editor_core/EditorContext.h"
-#include "ax/editor_core/GpuResourceCache.h"
-#include "ax/editor_core/PieController.h"
-#include "ax/platform/Platform.h"
-#include "ax/render/Material.h"
-#include "ax/render/Mesh.h"
-#include "ax/render/RenderTypes.h"
-#include "ax/render/SceneRenderer.h"
-#include "ax/scene/World.h"
+#include "stringra/core/Log.h"
+#include "stringra/core/Types.h"
+#include "stringra/editor_core/CommandStack.h"
+#include "stringra/editor_core/EditorContext.h"
+#include "stringra/editor_core/GpuResourceCache.h"
+#include "stringra/editor_core/PieController.h"
+#include "stringra/platform/Platform.h"
+#include "stringra/render/Material.h"
+#include "stringra/render/Mesh.h"
+#include "stringra/render/RenderTypes.h"
+#include "stringra/render/SceneRenderer.h"
+#include "stringra/scene/World.h"
 
 #include <cstdint>
 #include <memory>
@@ -21,23 +21,23 @@
 #include <unordered_set>
 #include <vector>
 
-namespace ax {
+namespace stringra {
 class AssetDatabase;
 }
 
-namespace ax::audio {
+namespace stringra::audio {
 class AudioSystem;
 }
 
-namespace ax::render {
+namespace stringra::render {
 class IRenderDevice;
 }
 
-namespace ax::net {
+namespace stringra::net {
 class NetworkRuntime;
 }
 
-namespace ax::editor {
+namespace stringra::editor {
 
 class HierarchyPanel;
 class ViewportPanel;
@@ -48,16 +48,16 @@ public:
     virtual const char* GetName() const = 0;
     virtual bool&       Visibility() = 0;
     // ImGui 帧之前的场景渲染（仅 Viewport 使用）
-    virtual void OnRender(ax::editor::EditorContext& /*ctx*/) {}
+    virtual void OnRender(stringra::editor::EditorContext& /*ctx*/) {}
     // ImGui 帧内绘制
-    virtual void OnDraw(ax::editor::EditorContext& ctx) = 0;
+    virtual void OnDraw(stringra::editor::EditorContext& ctx) = 0;
 };
 
 struct EditorOptions {
-    std::string projectPath;   // .axproject.json；空 = 未指定
+    std::string projectPath;   // .sgrproject.json；空 = 未指定
     std::string scenePath;     // 可选覆盖（相对项目根或绝对）
     int         maxFrames = 0; // >0 时自动退出（CI 冒烟）
-    ax::LogLevel logLevel = ax::LogLevel::Info;
+    stringra::LogLevel logLevel = stringra::LogLevel::Info;
     bool        enableDebugLayer = true;
     bool        preferWarp = false;
     bool        portable = false;  // --portable：配置/日志/布局写到 exe 目录
@@ -123,35 +123,35 @@ private:
 
     EditorOptions options_;
 
-    std::unique_ptr<ax::IPlatform> platform_;
-    ax::IWindow*                   window_ = nullptr;
-    std::unique_ptr<ax::render::IRenderDevice> device_;
+    std::unique_ptr<stringra::IPlatform> platform_;
+    stringra::IWindow*                   window_ = nullptr;
+    std::unique_ptr<stringra::render::IRenderDevice> device_;
 
-    ax::scene::World         world_;
-    std::unique_ptr<ax::AssetDatabase> assetDb_;
+    stringra::scene::World         world_;
+    std::unique_ptr<stringra::AssetDatabase> assetDb_;
     GpuResourceCache         resources_;
-    ax::editor::Selection    selection_;
-    ax::editor::EditorCameraController camera_;
-    ax::editor::Project      project_;
+    stringra::editor::Selection    selection_;
+    stringra::editor::EditorCameraController camera_;
+    stringra::editor::Project      project_;
     bool                     hasProject_ = false;
     std::vector<std::string> recentProjects_;
 
-    std::shared_ptr<ax::editor::ConsoleLogSink> consoleSink_;
+    std::shared_ptr<stringra::editor::ConsoleLogSink> consoleSink_;
 
-    ax::editor::EditorContext ctx_;
+    stringra::editor::EditorContext ctx_;
 
     // M6：命令栈 / PIE 状态机
-    ax::editor::CommandStack  commandStack_;
-    ax::editor::PieController pie_;
+    stringra::editor::CommandStack  commandStack_;
+    stringra::editor::PieController pie_;
 
     // M7：音频预览（独立于 PIE 运行时音频）。
-#if defined(AX_AUDIO_AVAILABLE)
-    std::unique_ptr<ax::audio::AudioSystem> previewAudio_;
+#if defined(STRINGRA_AUDIO_AVAILABLE)
+    std::unique_ptr<stringra::audio::AudioSystem> previewAudio_;
 #endif
 
     // M9：网络运行时（Network 面板控制；PIE 运行时世界作为复制目标）。
-#if defined(AX_NET_AVAILABLE)
-    std::unique_ptr<ax::net::NetworkRuntime> network_;
+#if defined(STRINGRA_NET_AVAILABLE)
+    std::unique_ptr<stringra::net::NetworkRuntime> network_;
 #endif
 
     // M8：最近一帧的统计快照（Write Stats 用）。
@@ -184,17 +184,17 @@ private:
 
     // 全局 F2 重命名
     bool          renamePopup_ = false;
-    ax::EntityId  renameTarget_ = ax::kInvalidEntityId;
+    stringra::EntityId  renameTarget_ = stringra::kInvalidEntityId;
     std::string   renameBuffer_;
 };
 
 // 场景 → SceneRenderer：遍历世界，产出 draw call 并提交。
 // 返回本次提交的统计（draw call / 三角面），供 Stats 面板与 Write Stats 使用。
-ax::render::SceneRenderer::Stats RenderWorldToCurrentTarget(
-    ax::editor::EditorContext& ctx, GpuResourceCache& cache, float aspect);
+stringra::render::SceneRenderer::Stats RenderWorldToCurrentTarget(
+    stringra::editor::EditorContext& ctx, GpuResourceCache& cache, float aspect);
 
 // 计算实体世界矩阵（沿父链拼接）。
-[[nodiscard]] glm::mat4 ComputeWorldMatrix(ax::scene::World& world,
-                                           const ax::scene::Entity& entity);
+[[nodiscard]] glm::mat4 ComputeWorldMatrix(stringra::scene::World& world,
+                                           const stringra::scene::Entity& entity);
 
-} // namespace ax::editor
+} // namespace stringra::editor

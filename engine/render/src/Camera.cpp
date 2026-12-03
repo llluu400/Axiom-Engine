@@ -1,17 +1,17 @@
-#include "ax/render/Camera.h"
+#include "stringra/render/Camera.h"
 
 #include <algorithm>
 #include <cmath>
 
-namespace ax::render {
+namespace stringra::render {
 
 namespace {
 
 glm::vec3 EulerDegreesToDirection(float pitchDeg, float yawDeg) {
     // pitch: X 轴俯仰，正角抬头
     // yaw:   Y 轴偏航，正角右转
-    const float pitch = ax::ToRadians(pitchDeg);
-    const float yaw   = ax::ToRadians(yawDeg);
+    const float pitch = stringra::ToRadians(pitchDeg);
+    const float yaw   = stringra::ToRadians(yawDeg);
 
     const float cp = std::cos(pitch);
     const float sp = std::sin(pitch);
@@ -31,9 +31,9 @@ glm::quat Camera::Rotation() const {
     const glm::vec3 yawAxis  (0.0f, 1.0f, 0.0f);
     const glm::vec3 rollAxis (0.0f, 0.0f, 1.0f);
 
-    glm::quat qPitch = glm::angleAxis(ax::ToRadians(pitchDeg), pitchAxis);
-    glm::quat qYaw   = glm::angleAxis(ax::ToRadians(yawDeg),   yawAxis);
-    glm::quat qRoll  = glm::angleAxis(ax::ToRadians(rollDeg),  rollAxis);
+    glm::quat qPitch = glm::angleAxis(stringra::ToRadians(pitchDeg), pitchAxis);
+    glm::quat qYaw   = glm::angleAxis(stringra::ToRadians(yawDeg),   yawAxis);
+    glm::quat qRoll  = glm::angleAxis(stringra::ToRadians(rollDeg),  rollAxis);
 
     // YXZ 顺序：游戏相机常规，yaw 绕世界 Y 不引入倾斜
     return glm::normalize(qYaw * qPitch * qRoll);
@@ -64,11 +64,11 @@ glm::mat4 Camera::ProjectionMatrix(float aspectWidthOverHeight) const {
         return glm::ortho(-halfW, halfW, -halfH, halfH, nearPlane, farPlane);
     }
     return glm::perspective(
-        ax::ToRadians(fovYDeg), aspectWidthOverHeight, nearPlane, farPlane);
+        stringra::ToRadians(fovYDeg), aspectWidthOverHeight, nearPlane, farPlane);
 }
 
 glm::mat4 Camera::ViewProjectionMatrix(float aspectWidthOverHeight) const {
     return ProjectionMatrix(aspectWidthOverHeight) * ViewMatrix();
 }
 
-} // namespace ax::render
+} // namespace stringra::render
